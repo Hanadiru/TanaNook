@@ -16,6 +16,8 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <!-- exe・タスクバー・ウィンドウのアイコン -->
     <ApplicationIcon>TanaNook.ico</ApplicationIcon>
+    <!-- 作った PC のフォルダ名（ユーザー名など）を exe・dll に残さない -->
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
