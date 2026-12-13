@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -225,6 +226,10 @@ public sealed class VideoPlayerWindow : Window
         _toastTimer.Tick += (_, _) => HideToast();
         _tick.Tick += (_, _) => OnTick();
         PreviewKeyDown += OnKey;
+        PreviewKeyUp += OnKeyUp;
+        _keySeekTimer.Tick += (_, _) => KeySeekTick();
+        // 押したまま別のウィンドウに移ると「離した」が届かないので、ここで止める
+        Deactivated += (_, _) => FinishKeySeek();
         Closing += (_, _) => OnClosing();
     }
 
@@ -433,8 +438,8 @@ public sealed class VideoPlayerWindow : Window
         switch (key)
         {
             case Key.Space or Key.K or Key.MediaPlayPause: TogglePlay(); break;
-            case Key.Left or Key.J: SeekBy(-10); break;
-            case Key.Right or Key.L: SeekBy(10); break;
+            case Key.Left or Key.J: KeySeek(key, -10, e.IsRepeat); break;
+            case Key.Right or Key.L: KeySeek(key, 10, e.IsRepeat); break;
             case Key.Up: _volume.Value = Math.Min(1, _volume.Value + 0.05); ShowControls(); break;
             case Key.Down: _volume.Value = Math.Max(0, _volume.Value - 0.05); ShowControls(); break;
             case Key.M: ToggleMute(); break;
@@ -447,6 +452,78 @@ public sealed class VideoPlayerWindow : Window
             default: return;
         }
         e.Handled = true;
+    }
+
+    // ================= キーを押したままのシーク =================
+    // 押したままにすると Windows が 1 秒に 30 回ほど「押された」を送ってくる。毎回シークすると、処理が追いつかずに
+    // 「押された」やシークが溜まり、離しても進み続ける。押している間は行き先の時刻だけ進めて表示し、
+    // 実際のシークは間をあけて行い、離したらその場の行き先へ 1 回だけシークして止める。
+
+    /// <summary>押したままのとき、実際にシークする間隔。</summary>
+    internal const int KeySeekIntervalMs = 250;
+
+    readonly DispatcherTimer _keySeekTimer = new() { Interval = TimeSpan.FromMilliseconds(KeySeekIntervalMs) };
+    /// <summary>キーでのシークの行き先（押している間だけ）。</summary>
+    TimeSpan? _keySeekTarget;
+    /// <summary>最後に実際にシークした位置。</summary>
+    TimeSpan? _keySeekApplied;
+    DateTime _keySeekLast;
+
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+    /// <summary>そのキーが今、実際に押されているか（テストで差し替える）。</summary>
+    internal Func<Key, bool> KeyIsDown = key => (GetAsyncKeyState(KeyInterop.VirtualKeyFromKey(key)) & 0x8000) != 0;
+
+    void KeySeek(Key key, double seconds, bool repeat)
+    {
+        if (_backend == null) return;
+        // 溜まっていた古い「押された」（もう離している）は捨てる
+        if (repeat && !KeyIsDown(key)) return;
+        var dur = _backend.Duration;
+        var target = (_keySeekTarget ?? Position) + TimeSpan.FromSeconds(seconds);
+        if (target < TimeSpan.Zero) target = TimeSpan.Zero;
+        if (dur > TimeSpan.Zero && target > dur) target = dur;
+        _keySeekTarget = target;
+        _ended = false;
+        HideToast();
+        ShowControls();
+        UpdateUi(); // バーと時刻は行き先を出す
+        if (!repeat || (DateTime.UtcNow - _keySeekLast).TotalMilliseconds >= KeySeekIntervalMs) ApplyKeySeek();
+        else if (!_keySeekTimer.IsEnabled) _keySeekTimer.Start();
+    }
+
+    /// <summary>行き先へ実際にシークする（同じ位置なら何もしない）。</summary>
+    void ApplyKeySeek()
+    {
+        _keySeekTimer.Stop();
+        if (_keySeekTarget is not { } target || _backend == null) return;
+        _keySeekLast = DateTime.UtcNow;
+        if (_keySeekApplied == target) return;
+        _keySeekApplied = target;
+        SeekTo(target);
+    }
+
+    void KeySeekTick()
+    {
+        // 離したのに「離した」が届いていないときも、ここで止める
+        if (!KeyIsDown(Key.Left) && !KeyIsDown(Key.Right) && !KeyIsDown(Key.J) && !KeyIsDown(Key.L)) { FinishKeySeek(); return; }
+        ApplyKeySeek();
+    }
+
+    /// <summary>離したとき：その場の行き先へシークして終わる（溜まっている分は捨てる）。</summary>
+    void FinishKeySeek()
+    {
+        if (_keySeekTarget == null) return;
+        ApplyKeySeek();
+        _keySeekTarget = null;
+        _keySeekApplied = null;
+        UpdateUi();
+    }
+
+    void OnKeyUp(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.Left or Key.Right or Key.J or Key.L) FinishKeySeek();
     }
 
     // ================= 表示 =================
@@ -468,11 +545,13 @@ public sealed class VideoPlayerWindow : Window
         var dur = b.Duration;
         if (!_seekDragging)
         {
+            // キーを押したままの間は行き先を出す
+            var pos = _keySeekTarget ?? b.Position;
             _updatingSeek = true;
             _seek.Maximum = Math.Max(1, dur.TotalSeconds);
-            _seek.Value = Math.Min(b.Position.TotalSeconds, _seek.Maximum);
+            _seek.Value = Math.Min(pos.TotalSeconds, _seek.Maximum);
             _updatingSeek = false;
-            ShowTime(b.Position);
+            ShowTime(pos);
         }
         if (!b.IsPlaying) ShowControls(autoHide: false);
     }

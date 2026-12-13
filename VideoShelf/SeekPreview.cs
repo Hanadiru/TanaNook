@@ -9,7 +9,10 @@ namespace VideoShelf;
 
 /// <summary>
 /// シークバーをドラッグしている間や、カーソルを乗せている間に出す、その位置の小さな画像を作る。
-/// ffmpeg があれば ffmpeg で1枚だけ切り出す（どの形式でも使える）。無ければ Windows の再生機能で（音は出さない）。
+/// 目次のある形式（MP4・MKV・AVI・WMV など）で Windows が再生できるものは、Windows の再生機能で作る（音は出さない）。
+/// ffmpeg は開くたびにファイル全体の区切りを読むことがあり、NAS の大きな MP4 では1枚に数秒〜十数秒かかるため。
+/// 目次の無い形式（TS・MPG など）は Windows だとずれたり真っ黒になったりするので、ffmpeg で1枚だけ切り出す。
+/// Windows で再生できない形式や、Windows で作れなかったときも ffmpeg で。
 /// 同じ位置は覚えておき、ドラッグが速くても作るのは一度に1枚だけ（最後に求められた位置を次に作る）。
 /// </summary>
 public sealed class SeekPreview : IDisposable
@@ -24,6 +27,7 @@ public sealed class SeekPreview : IDisposable
     readonly string _path;
     readonly string? _ffmpeg;
     readonly bool _allowWindows;
+    readonly bool _preferWindows;
     readonly double _step;
     // 覚えておくのは JPEG のまま（1枚 10 KB ほど）。表示するときだけ画素に戻す（画素のままだと 1枚 230 KB ほど）
     readonly Dictionary<int, byte[]?> _cache = [];
@@ -43,6 +47,8 @@ public sealed class SeekPreview : IDisposable
         _path = path;
         _ffmpeg = ffmpeg;
         _allowWindows = allowWindows;
+        // ffmpeg が無ければ Windows しかない（目次の無い形式はずれることがあるが、時刻だけよりはよい）
+        _preferWindows = allowWindows && (ffmpeg == null || !IsNoIndexFormat(path));
         // 長い動画でも作る枚数がふくらまないよう、だいたい 600 か所に分ける（短い動画は 1 秒ごと）
         _step = Math.Max(1, duration.TotalSeconds / 600);
     }
@@ -77,9 +83,10 @@ public sealed class SeekPreview : IDisposable
                 byte[]? frame = null;
                 try
                 {
-                    frame = _ffmpeg != null
-                        ? await Task.Run(() => FfmpegFrame(_ffmpeg, _path, at, _cts.Token))
-                        : await WindowsFrame(at);
+                    if (_preferWindows && !_mpFailed) frame = await WindowsFrame(at);
+                    // Windows を使わない形式、または Windows で開けなかった（映像が無い・時間切れ）ときは ffmpeg で
+                    if (frame == null && (!_preferWindows || _mpFailed) && _ffmpeg != null && !_disposed)
+                        frame = await Task.Run(() => FfmpegFrame(_ffmpeg, _path, at, _cts.Token));
                 }
                 catch { }
                 if (_disposed) return;
@@ -109,9 +116,30 @@ public sealed class SeekPreview : IDisposable
         catch { return null; }
     }
 
+    /// <summary>
+    /// 目次（どこに何秒の映像があるか）が無い形式。ffmpeg でそのまま飛ぶと、目的の位置より後の区切り（キーフレーム）の
+    /// 画像になることがあるので、少し手前に飛んでから目的の位置まで読み進める。
+    /// </summary>
+    static readonly HashSet<string> NoIndexFormats = new(StringComparer.OrdinalIgnoreCase) { ".ts", ".m2ts", ".mts", ".mpg", ".mpeg", ".vob", ".m2v" };
+
+    internal static bool IsNoIndexFormat(string path) => NoIndexFormats.Contains(System.IO.Path.GetExtension(path));
+
+    /// <summary>手前に飛ぶ秒数。区切りの間隔がこれより短ければ正しい位置になる（ふつうは 0.5〜数秒）。</summary>
+    internal const double NoIndexLeadSeconds = 10;
+
+    /// <summary>ffmpeg に渡す「飛ぶ位置」と「そこから読み進める秒数」（読み進めない形式は 0）。</summary>
+    internal static (double Seek, double Skip) SeekPlan(string path, double at)
+    {
+        at = Math.Max(0, at);
+        if (!IsNoIndexFormat(path)) return (at, 0);
+        double seek = Math.Max(0, at - NoIndexLeadSeconds);
+        return (seek, at - seek);
+    }
+
     static byte[]? FfmpegFrame(string ffmpeg, string path, double at, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        var (seek, skip) = SeekPlan(path, at);
         var psi = new ProcessStartInfo(ffmpeg)
         {
             UseShellExecute = false, CreateNoWindow = true,
@@ -119,7 +147,9 @@ public sealed class SeekPreview : IDisposable
         };
         // -protocol_whitelist file: 動画の中に仕込まれた再生リストなどから、ネットや別のファイルを読みに行かせない
         foreach (var a in new[] { "-hide_banner", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
-                                  "-ss", at.ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
+                                  "-ss", seek.ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
+                                  // 手前に飛んだ分は、読み進めて捨てる（目次の無い形式だけ。ほかは 0）
+                                  "-ss", skip.ToString("0.###", CultureInfo.InvariantCulture),
                                   "-map", "0:v:0", "-frames:v", "1", "-an", "-sn", "-dn",
                                   // 縦長・横長が極端でも 320×320 に収める（大きすぎる画像を作らない）
                                   "-vf", $"scale={FrameWidth}:{FrameWidth}:force_original_aspect_ratio=decrease", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "pipe:1" })

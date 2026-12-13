@@ -137,8 +137,8 @@ Changes the pixel size of the files themselves (Resize button, right-click, or t
 ## Video player and saved positions
 - Double-click (Enter) opens the **built-in player** and **resumes where you left off** (from 2 s earlier). Right-click → **Play from the start** is also available.
 - Formats Windows can play (MP4, MKV, WMV, AVI, MOV, ...) use Windows; others (FLV, WebM, OGV, VOB, RM, ...) are **played through ffmpeg**. Without ffmpeg you get an "Open in default app" button.
-- Keys: click to play/pause, double-click / F / Enter for full screen, Space / K play/pause, ← → 10 s back/forward, ↑ ↓ / wheel volume, M mute, Home start, 0–9 jump to 0–90%, Esc close.
-- **Seek preview**: rest the cursor on the seek bar to see a small picture of that moment and its time, without clicking. While you drag the seek bar (the thumb, or press anywhere on the bar and drag), they follow the thumb, and playback jumps there when you let go. Pictures come from ffmpeg (one frame at a time, local files only, nothing saved to disk) or, without ffmpeg, silently from Windows for formats it can play; otherwise only the time is shown.
+- Keys: click to play/pause, double-click / F / Enter for full screen, Space / K play/pause, ← → 10 s back/forward (hold to keep moving; it stops where you let go), ↑ ↓ / wheel volume, M mute, Home start, 0–9 jump to 0–90%, Esc close.
+- **Seek preview**: rest the cursor on the seek bar to see a small picture of that moment and its time, without clicking. While you drag the seek bar (the thumb, or press anywhere on the bar and drag), they follow the thumb, and playback jumps there when you let go. Pictures come silently from Windows for formats it plays (MP4, MKV, ...), and from ffmpeg for the rest, including TS / M2TS / MPG, where Windows tends to land on the wrong frame (one frame at a time, local files only, nothing saved to disk). If neither can, only the time is shown.
 - The position is saved when you close (and every 15 s). Nearly finished (95% or more, or less than 30 s left) → **Watched**. Closed right after starting → not counted as partly watched.
 - **The bar under the thumbnail** shows how far you got (left 0% → right 100%); watched videos get a ✓ badge.
 - **Show partly watched videos only**: the stopwatch button next to search.
@@ -185,7 +185,7 @@ From **Move ▾** or the right-click menu: favorites, the most played (top N), d
 | F5 | Rescan |
 | Delete | Mark / unmark for deletion |
 | Ctrl+E | Edit tags |
-| Alt+Enter / right-click → Properties | Windows properties |
+| Alt+Enter / right-click → Properties | Windows properties (without the Digital Signatures tab, which reads the whole file and can freeze the window for a long time on large files) |
 | Ctrl+F1 | Collapse / expand the ribbon |
 | Ctrl+Shift+1 / 2 / 3 / 4 / 5 | Thumbnails / Thumbnails only / Folders / Details / Tags |
 | Ctrl+Shift+V | Cycle through the views |
