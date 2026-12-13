@@ -25,6 +25,8 @@
     <!-- ガラス（屈折あり）のシェーダー。元は Shaders/LiquidGlass.hlsl（d3dcompiler で ps_2_0 にコンパイル済み） -->
     <Resource Include="Shaders\LiquidGlass.ps" />
     <EmbeddedResource Include="i18n\en.json" LogicalName="en.json" />
+    <!-- 設定の「このアプリについて」に出すライセンス文 -->
+    <EmbeddedResource Include="..\LICENSE" LogicalName="LICENSE.txt" />
     <None Include="Shaders\LiquidGlass.hlsl" />
   </ItemGroup>
 

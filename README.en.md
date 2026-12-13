@@ -127,7 +127,7 @@ Changes the pixel size of the files themselves (Resize button, right-click, or t
 - **Hover preview** (video tabs): rest the cursor on a thumbnail to play it in place (muted by default). Choose speed (0.5–4×) and start position (beginning, 10–70%) in Settings. Formats Windows can't play (FLV, WebM, etc.) are previewed with a short clip made by ffmpeg, which is cached (default limit 500 MB).
 - **Song preview** (music tabs): rest the cursor on a cover to fade in the song from the start position (30% by default). While music is playing, previews pause the music and resume it afterwards (can be turned off).
 - **File info pop-up**: rest the cursor on a thumbnail or row to see its name, play count and location.
-- **Settings**: **⋯ → Settings...**. The menu on the left switches between **General / List and thumbnails / Hover preview / Videos and images / Backup**; the page scrolls when it doesn't fit, and the window can be resized.
+- **Settings**: **⋯ → Settings...**. The menu on the left switches between **General / List and thumbnails / Hover preview / Videos and images / Backup / About**; the page scrolls when it doesn't fit, and the window can be resized. **About** shows the version, the license and a link to the GitHub page (to check for the latest version).
 
 ## Favorites
 - Hover a thumbnail and press ☆ (or right-click → Add to favorites; works on multiple selections). The ☆ button next to search shows **favorites only**.
@@ -211,6 +211,3 @@ From **Move ▾** or the right-click menu: favorites, the most played (top N), d
 `%LOCALAPPDATA%\TanaNook\` (`settings.json` = tabs and settings / `library.json` = play counts, favorites, deletion marks, your tags, saved positions / `titles.json`, `meta.json`, `similar.json`, `keys.json`, `index-<tab>.json` = caches / `thumbs480\`).
 
 If a `TanaNookData` folder exists next to the exe, data is kept there instead (portable mode). To move to another PC, copy that folder or restore a backup zip.
-
-## Renamed from VideoShelf / MediaNook
-The app was called **VideoShelf** (and briefly **MediaNook**). The first time the new `TanaNook.exe` starts, it renames the old data folders (`%LOCALAPPDATA%\VideoShelf` or `MediaNook`, `Documents\VideoShelf バックアップ`, portable `VideoShelfData`) to the new names, so everything carries over. Old backups (`VideoShelf-backup-….zip`, `MediaNook-backup-….zip`) can still be restored or imported. The source folder, project and namespace keep the old name `VideoShelf`.

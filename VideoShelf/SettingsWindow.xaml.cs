@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings settings, Action<double> previewStack, Func<Task<string?>> cleanThumbs)
     {
         InitializeComponent();
+        InitAbout();
         _settings = settings;
         _previewStack = previewStack;
         _cleanThumbs = cleanThumbs;
@@ -131,7 +132,7 @@ public partial class SettingsWindow : Window
 
     void ShowPage(string tag)
     {
-        foreach (var page in new[] { PageGeneral, PageList, PagePreview, PageMedia, PageBackup })
+        foreach (var page in new[] { PageGeneral, PageList, PagePreview, PageMedia, PageBackup, PageAbout })
             page.Visibility = page.Name == "Page" + tag ? Visibility.Visible : Visibility.Collapsed;
         PageScroll.ScrollToTop();
         s_lastPage = NavList.SelectedIndex;
@@ -146,6 +147,61 @@ public partial class SettingsWindow : Window
         if (IsLoaded) FfmpegCard.BringIntoView();
         else Loaded += (_, _) => Dispatcher.BeginInvoke(() => FfmpegCard.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
+
+    // ---------------- このアプリについて ----------------
+
+    /// <summary>公開しているページ（ソース・リリース）。</summary>
+    internal const string ProjectUrl = "https://github.com/Hanadiru/TanaNook";
+    internal const string ReleasesUrl = ProjectUrl + "/releases";
+
+    /// <summary>バージョン（"1.0.0"）と、作ったソースのコミット（"d8c9979"。分からなければ null）。</summary>
+    internal static (string Version, string? Commit) AppVersion()
+    {
+        var asm = typeof(SettingsWindow).Assembly;
+        var info = asm.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                      .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(info)) return (asm.GetName().Version?.ToString(3) ?? "?", null);
+        int plus = info.IndexOf('+');
+        if (plus < 0) return (info, null);
+        var commit = info[(plus + 1)..];
+        return (info[..plus], commit.Length > 7 ? commit[..7] : commit.Length > 0 ? commit : null);
+    }
+
+    /// <summary>exe に入れた LICENSE の文（無ければ null）。</summary>
+    internal static string? LicenseText()
+    {
+        try
+        {
+            using var stream = typeof(SettingsWindow).Assembly.GetManifestResourceStream("LICENSE.txt");
+            if (stream == null) return null;
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Replace("\r\n", "\n").Replace("\n", Environment.NewLine).Trim();
+        }
+        catch { return null; }
+    }
+
+    void InitAbout()
+    {
+        var (version, commit) = AppVersion();
+        VersionText.Text = Loc.F("バージョン {0}", version);
+        BuildText.Text = commit != null ? Loc.F("ビルド: {0}", commit) : "";
+        BuildText.Visibility = commit != null ? Visibility.Visible : Visibility.Collapsed;
+        var copyright = typeof(SettingsWindow).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyCopyrightAttribute), false)
+            .OfType<System.Reflection.AssemblyCopyrightAttribute>().FirstOrDefault()?.Copyright ?? "";
+        CopyrightText.Text = copyright.Replace("MIT License.", "").Trim().TrimEnd('.');
+        LicenseBox.Text = LicenseText() ?? "MIT License";
+        ProjectPageButton.ToolTip = ProjectUrl;
+        ReleasesButton.ToolTip = ReleasesUrl;
+    }
+
+    static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+    }
+
+    void ProjectPage_Click(object sender, RoutedEventArgs e) => OpenUrl(ProjectUrl);
+    void Releases_Click(object sender, RoutedEventArgs e) => OpenUrl(ReleasesUrl);
 
     // ---------------- ffmpeg ----------------
 

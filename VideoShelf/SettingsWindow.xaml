@@ -79,6 +79,12 @@
                         <TextBlock Text="{l:T 'バックアップ'}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </ListBoxItem>
+                <ListBoxItem Tag="About" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE946;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'このアプリについて'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
             </ListBox>
         </DockPanel>
 
@@ -417,6 +423,62 @@
                                 </TextBlock>
                             </Grid>
                             <TextBlock x:Name="ExportNote" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageAbout" Visibility="Collapsed">
+                    <TextBlock Text="{l:T 'このアプリについて'}" Style="{StaticResource PageTitle}"/>
+                    <!-- バージョン -->
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Image Source="TanaNook.ico" Width="48" Height="48" Margin="0,0,16,0" VerticalAlignment="Top"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="TanaNook" FontSize="18" FontWeight="Medium"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <TextBlock x:Name="VersionText" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <TextBlock x:Name="BuildText" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="CopyrightText" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button x:Name="ProjectPageButton" Click="ProjectPage_Click" Height="32" Padding="12,0" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE774;" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{l:T 'GitHub のページを開く'}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="ReleasesButton" Click="Releases_Click" Height="32" Padding="12,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{l:T '最新版を確認する'}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <!-- ライセンス -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'ライセンス'}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock Style="{StaticResource Note}"
+                                       Text="{l:T 'MIT License で公開しています。著作権表示とライセンス文を残せば、自由に使用・改変・再配布できます。無保証です。'}"/>
+                            <TextBox x:Name="LicenseBox" IsReadOnly="True" Margin="0,10,0,0" Height="220" Padding="10,8"
+                                     FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                        </StackPanel>
+                    </Border>
+                    <!-- 使っているもの -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'ほかのソフトウェア'}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock Style="{StaticResource Note}"
+                                       Text="{l:T '.NET（MIT License）の上で動きます。ほかのライブラリは同梱していません。'}"/>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                       Text="{l:T 'ffmpeg は同梱していません。別に入れて使う場合は、ffmpeg のライセンス（LGPL / GPL）に従ってください。'}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

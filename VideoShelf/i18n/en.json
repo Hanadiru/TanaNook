@@ -847,5 +847,15 @@
  "入手方法": "How to get it",
  "公式サイトを開く": "Open the official site",
  "コマンドをコピーして、ターミナル（PowerShell）に貼り付けて実行します": "Copy the command, then paste and run it in a terminal (PowerShell)",
- "winget のコマンドを使うと、自動で見つかる場所にインストールされます。公式サイトから zip をダウンロードした場合は、展開した bin フォルダの ffmpeg.exe を「参照...」で選んでください。": "The winget command installs it where TanaNook finds it automatically. If you download a zip from the official site, extract it and choose ffmpeg.exe in its bin folder with \"Browse...\"."
+ "winget のコマンドを使うと、自動で見つかる場所にインストールされます。公式サイトから zip をダウンロードした場合は、展開した bin フォルダの ffmpeg.exe を「参照...」で選んでください。": "The winget command installs it where TanaNook finds it automatically. If you download a zip from the official site, extract it and choose ffmpeg.exe in its bin folder with \"Browse...\".",
+ "このアプリについて": "About",
+ "GitHub のページを開く": "Open the GitHub page",
+ "最新版を確認する": "Check for the latest version",
+ "ライセンス": "License",
+ "MIT License で公開しています。著作権表示とライセンス文を残せば、自由に使用・改変・再配布できます。無保証です。": "Released under the MIT License. You may use, modify and redistribute it freely as long as you keep the copyright notice and license text. No warranty.",
+ "ほかのソフトウェア": "Other software",
+ ".NET（MIT License）の上で動きます。ほかのライブラリは同梱していません。": "Runs on .NET (MIT License). No other libraries are bundled.",
+ "ffmpeg は同梱していません。別に入れて使う場合は、ffmpeg のライセンス（LGPL / GPL）に従ってください。": "ffmpeg is not bundled. If you install and use it, follow ffmpeg's own license (LGPL / GPL).",
+ "バージョン {0}": "Version {0}",
+ "ビルド: {0}": "Build: {0}"
 }
