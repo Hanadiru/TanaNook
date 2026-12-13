@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 namespace VideoShelf;
 
 /// <summary>
-/// シークバーをドラッグしている間に出す、その位置の小さな画像を作る。
+/// シークバーをドラッグしている間や、カーソルを乗せている間に出す、その位置の小さな画像を作る。
 /// ffmpeg があれば ffmpeg で1枚だけ切り出す（どの形式でも使える）。無ければ Windows の再生機能で（音は出さない）。
 /// 同じ位置は覚えておき、ドラッグが速くても作るのは一度に1枚だけ（最後に求められた位置を次に作る）。
 /// </summary>
@@ -16,7 +16,10 @@ public sealed class SeekPreview : IDisposable
 {
     public const int FrameWidth = 320;
     const int MaxCached = 400;
-    const int MaxFrameBytes = 8 * 1024 * 1024;
+    // 320×320 の JPEG はふつう 10 KB ほど。おかしな動画でも大きなものは受け取らない
+    const int MaxFrameBytes = 2 * 1024 * 1024;
+    // 覚えておく合計の上限（カーソルを乗せるだけで作るので、たまりやすい）
+    const long MaxCacheBytes = 32L * 1024 * 1024;
 
     readonly string _path;
     readonly string? _ffmpeg;
@@ -24,6 +27,7 @@ public sealed class SeekPreview : IDisposable
     readonly double _step;
     // 覚えておくのは JPEG のまま（1枚 10 KB ほど）。表示するときだけ画素に戻す（画素のままだと 1枚 230 KB ほど）
     readonly Dictionary<int, byte[]?> _cache = [];
+    long _cacheBytes;
     readonly CancellationTokenSource _cts = new();
     int? _wanted;
     bool _busy, _disposed;
@@ -79,8 +83,9 @@ public sealed class SeekPreview : IDisposable
                 }
                 catch { }
                 if (_disposed) return;
-                if (_cache.Count >= MaxCached) _cache.Clear();
+                if (_cache.Count >= MaxCached || _cacheBytes + (frame?.Length ?? 0) > MaxCacheBytes) { _cache.Clear(); _cacheBytes = 0; }
                 _cache[bucket] = frame;
+                _cacheBytes += frame?.Length ?? 0;
                 if (ToBitmap(frame) is { } bmp) FrameReady?.Invoke(at, bmp);
             }
         }
@@ -200,5 +205,6 @@ public sealed class SeekPreview : IDisposable
         _mp?.Close();
         _mp = null;
         _cache.Clear();
+        _cacheBytes = 0;
     }
 }

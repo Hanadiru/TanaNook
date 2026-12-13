@@ -190,11 +190,15 @@ public sealed class VideoPlayerWindow : Window
             _seekDragging = false;
             HideSeekPreview();
             SeekTo(TimeSpan.FromSeconds(_seek.Value));
+            if (_seek.IsMouseOver) ShowHoverPreview(Mouse.GetPosition(_seek).X); // 離した後もバーの上なら、カーソルの位置を出す
         }));
+        // バーの上でカーソルを動かすと、その位置の画像と時刻を出す（押さなくても）
+        _seek.MouseMove += (_, e) => { if (!_seekDragging) ShowHoverPreview(e.GetPosition(_seek).X); };
+        _seek.MouseLeave += (_, _) => { if (!_seekDragging) HideSeekPreview(); };
         _seek.ValueChanged += (_, _) =>
         {
             if (_updatingSeek) return;
-            if (_seekDragging) { ShowTime(TimeSpan.FromSeconds(_seek.Value)); ShowSeekPreview(); return; }
+            if (_seekDragging) { ShowTime(TimeSpan.FromSeconds(_seek.Value)); ShowSeekPreview(_seek.Value); return; }
             SeekTo(TimeSpan.FromSeconds(_seek.Value)); // バーをクリックした
         };
 
@@ -498,6 +502,7 @@ public sealed class VideoPlayerWindow : Window
         _controlsShown = false;
         Fade(_controls, 0);
         Fade(_topBar, 0);
+        if (!_seekDragging) HideSeekPreview();
         if (IsActive) Cursor = Cursors.None;
     }
 
@@ -506,12 +511,35 @@ public sealed class VideoPlayerWindow : Window
 
     // ================= シークバーのプレビュー =================
 
-    /// <summary>ドラッグ中のつまみの上に、その位置の画像と時刻を出す。</summary>
-    void ShowSeekPreview()
+    /// <summary>つまみの幅の半分（バーの両端は、この分だけ内側が 0 と最後になる）。</summary>
+    const double SeekThumbHalf = 8;
+
+    /// <summary>プレビューを出している時刻（秒）。画像が届いたときの位置合わせに使う。</summary>
+    double _previewAt;
+
+    /// <summary>バーの左端から x の位置にあたる時刻（秒）。</summary>
+    internal double SeekTimeAt(double x)
+    {
+        if (_backend is not { Duration.TotalSeconds: > 0 } b) return 0;
+        double track = _seek.ActualWidth - SeekThumbHalf * 2;
+        double ratio = track > 0 ? Math.Clamp((x - SeekThumbHalf) / track, 0, 1) : 0;
+        return ratio * b.Duration.TotalSeconds;
+    }
+
+    /// <summary>カーソルを乗せている位置の画像と時刻を出す。</summary>
+    void ShowHoverPreview(double x)
+    {
+        if (_backend is not { Duration.TotalSeconds: > 0 }) return;
+        ShowSeekPreview(SeekTimeAt(x));
+    }
+
+    /// <summary>at 秒の位置（ドラッグ中のつまみ、またはカーソル）の上に、その位置の画像と時刻を出す。</summary>
+    void ShowSeekPreview(double at)
     {
         var b = _backend;
         if (b == null || _path == null || b.Duration <= TimeSpan.Zero) return;
-        double at = Math.Clamp(_seek.Value, 0, b.Duration.TotalSeconds);
+        at = Math.Clamp(at, 0, b.Duration.TotalSeconds);
+        _previewAt = at;
         _previewTime.Text = VideoItem.FormatTime(TimeSpan.FromSeconds(at));
         if (_seekPreview == null)
         {
@@ -539,7 +567,7 @@ public sealed class VideoPlayerWindow : Window
             SizePreviewFrame();
         }
         _previewImage.Source = frame;
-        if (_seekDragging && _backend is { Duration.TotalSeconds: > 0 } b) PlacePreview(Math.Clamp(_seek.Value, 0, b.Duration.TotalSeconds), b.Duration.TotalSeconds);
+        if (_preview.Visibility == Visibility.Visible && _backend is { Duration.TotalSeconds: > 0 } b) PlacePreview(_previewAt, b.Duration.TotalSeconds);
     }
 
     void PlacePreview(double at, double duration)
@@ -549,8 +577,7 @@ public sealed class VideoPlayerWindow : Window
         double h = _preview.ActualHeight > 0 ? _preview.ActualHeight : _previewFrame.Height + 30;
         var origin = _seek.TranslatePoint(new Point(0, 0), _root);
         // つまみの幅の分だけ両端が内側になる
-        const double thumbHalf = 8;
-        double x = origin.X + thumbHalf + (_seek.ActualWidth - thumbHalf * 2) * (duration > 0 ? at / duration : 0);
+        double x = origin.X + SeekThumbHalf + (_seek.ActualWidth - SeekThumbHalf * 2) * (duration > 0 ? at / duration : 0);
         double left = Math.Clamp(x - w / 2, 8, Math.Max(8, _root.ActualWidth - w - 8));
         double bottom = Math.Max(0, _root.ActualHeight - origin.Y + 8);
         if (bottom + h > _root.ActualHeight) bottom = Math.Max(0, _root.ActualHeight - h);
