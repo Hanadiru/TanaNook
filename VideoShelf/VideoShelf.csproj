@@ -9,7 +9,7 @@
     <AssemblyName>TanaNook</AssemblyName>
     <RootNamespace>VideoShelf</RootNamespace>
     <Product>TanaNook</Product>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Copyright>Copyright (c) 2026 Hanadiru. MIT License.</Copyright>
     <!-- 旧名 VideoShelf。プロジェクト・名前空間は旧名のまま（中だけの名前で、使う人には見えない） -->
     <!-- Windows 11 (Fluent) テーマ = Application.ThemeMode は .NET 10 時点で試験的 API 扱い -->
