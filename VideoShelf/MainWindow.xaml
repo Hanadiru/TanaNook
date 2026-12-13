@@ -1,0 +1,1832 @@
+﻿<Window x:Class="VideoShelf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:VideoShelf"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        xmlns:local="clr-namespace:VideoShelf"
+        Title="TanaNook" Width="1280" Height="800" MinWidth="1060" MinHeight="480" Icon="TanaNook.ico"
+        FontFamily="{StaticResource UiFont}" FontSize="13">
+
+    <Window.Resources>
+        <!-- 表示サイズ（大・中・小の切替でコードから書き換える） -->
+        <sys:Double x:Key="ThumbWidth">256</sys:Double>
+        <sys:Double x:Key="ThumbHeight">144</sys:Double>
+        <sys:Double x:Key="TileWidth">282</sys:Double>
+        <sys:Double x:Key="TileHeight">234</sys:Double>
+        <sys:Boolean x:Key="TileStretch">False</sys:Boolean>
+        <Thickness x:Key="DenseItemMargin">2</Thickness>
+        <GridLength x:Key="FolderOverlayFront">*</GridLength>
+        <GridLength x:Key="FolderOverlayRest">0</GridLength>
+        <sys:Double x:Key="FolderStackScale">0.8</sys:Double>
+        <!-- フォルダのタイルの見せ方（コードから切り替える） -->
+        <sys:String x:Key="FolderPreviewKind">Scrub</sys:String>
+        <Visibility x:Key="FolderDecorationVisibility">Visible</Visibility>
+        <Thickness x:Key="FolderPreviewMargin">0,10,0,0</Thickness>
+        <VerticalAlignment x:Key="FolderBadgeVAlign">Bottom</VerticalAlignment>
+        <VerticalAlignment x:Key="FolderOverlayVAlign">Bottom</VerticalAlignment>
+        <CornerRadius x:Key="FolderOverlayCorner">0,0,6,6</CornerRadius>
+        <Thickness x:Key="FolderOverlayPadding">10,22,10,7</Thickness>
+        <LinearGradientBrush x:Key="FolderOverlayBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0"/>
+            <GradientStop Color="#A6000000" Offset="0.45"/>
+            <GradientStop Color="#E0000000" Offset="1"/>
+        </LinearGradientBrush>
+        <Thickness x:Key="FolderBadgeMargin">8</Thickness>
+        <sys:Double x:Key="ShelfTileWidth">260</sys:Double>
+        <sys:Double x:Key="ShelfTileHeight">148</sys:Double>
+        <!-- サムネイル内の文字（サムネイルのみ表示）。コードから切り替える -->
+        <Visibility x:Key="ThumbInfoVisibility">Collapsed</Visibility>
+        <Visibility x:Key="ThumbDetailVisibility">Collapsed</Visibility>
+        <sys:Double x:Key="ThumbInfoFontSize">13</sys:Double>
+        <sys:Double x:Key="ThumbInfoLineHeight">18</sys:Double>
+        <sys:Double x:Key="ThumbInfoMaxHeight">36</sys:Double>
+        <!-- 文字表示アイコンの共通の枠（サムネイルを表す角丸の四角） -->
+        <Geometry x:Key="InfoFrameGeometry">M3,2.5 H13 A1.5,1.5 0 0 1 14.5,4 V12 A1.5,1.5 0 0 1 13,13.5 H3 A1.5,1.5 0 0 1 1.5,12 V4 A1.5,1.5 0 0 1 3,2.5 Z</Geometry>
+        <sys:Double x:Key="ListThumbWidth">144</sys:Double>
+        <sys:Double x:Key="ListThumbHeight">81</sys:Double>
+
+        <SolidColorBrush x:Key="ThumbBackground" Color="#FF1C1C1E"/>
+        <SolidColorBrush x:Key="BadgeBackground" Color="#B3101012"/>
+
+        <!-- ===== ガラスのデザイン（DesignState.IsGlass のときだけ効く。標準の見た目はここで変えない） ===== -->
+        <!-- 色は GlassPalette.Apply がライト／ダークとアクセント色に合わせて入れ直す（ここは仮の値） -->
+        <SolidColorBrush x:Key="GlassFill" Color="#9EFFFFFF"/>
+        <SolidColorBrush x:Key="GlassFillStrong" Color="#C8FFFFFF"/>
+        <SolidColorBrush x:Key="GlassTileFill" Color="#6EFFFFFF"/>
+        <SolidColorBrush x:Key="GlassRim" Color="#66FFFFFF"/>
+        <SolidColorBrush x:Key="GlassAmbientBrush" Color="Transparent"/>
+        <!-- 浮いた板の柔らかい影 -->
+        <DropShadowEffect x:Key="GlassShadow" x:Shared="False" BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="Black"/>
+
+        <!-- ガラスのときだけ出す要素（背景のにじんだ光、タイルのガラス板） -->
+        <Style x:Key="GlassOnly" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ガラス（屈折あり）のときだけ出す要素（リボンなどの後ろの屈折するガラス） -->
+        <Style x:Key="LensOnly" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 一覧の場所。ガラス（屈折あり）ではリボン・パンくずの下まで広げ、スクロールすると板の下を流れて透けて曲がって見える -->
+        <Style x:Key="ListAreaStyle" TargetType="Grid">
+            <Setter Property="Grid.Row" Value="2"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Grid.Row" Value="0"/>
+                    <Setter Property="Grid.RowSpan" Value="3"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- タブの中身の土台。ガラスでは透明にして背景の光を見せる -->
+        <Style x:Key="ContentShellStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- リボン。ガラスでは角の丸い半透明の板として浮かせる -->
+        <Style x:Key="CommandBarStyle" TargetType="Border">
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <!-- 外側に 12 空けた分、内側を詰めて中の幅は標準と同じにする（リボンの折り返しが変わらないように） -->
+                    <Setter Property="Margin" Value="12,8,12,4"/>
+                    <Setter Property="Padding" Value="3,8"/>
+                    <Setter Property="CornerRadius" Value="20"/>
+                    <Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource GlassRim}"/>
+                    <Setter Property="Background" Value="{DynamicResource GlassFill}"/>
+                    <Setter Property="Effect" Value="{StaticResource GlassShadow}"/>
+                </DataTrigger>
+                <!-- 屈折あり：板の色・影は後ろの LiquidGlassBackdrop が描く。一覧より手前に出す -->
+                <DataTrigger Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="Effect" Value="{x:Null}"/>
+                    <Setter Property="Panel.ZIndex" Value="1"/>
+                </DataTrigger>
+                <!-- 屈折あり・パンくずと2段のとき：下のすき間をなくし、パンくずと1枚の板にする（板はリボン側の LiquidGlassBackdrop が両方の分を描く） -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True"/>
+                        <Condition Binding="{Binding IsLensStacked, Source={x:Static local:DesignState.Current}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Margin" Value="12,8,12,0"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 区切り線だけの帯（パンくず・フッター）。ガラスでは線を消して背景に溶かす -->
+        <Style x:Key="DividedBarStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="BorderThickness" Value="0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="BreadcrumbBarStyle" TargetType="Border" BasedOn="{StaticResource DividedBarStyle}">
+            <Setter Property="Padding" Value="12,8,16,8"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Style.Triggers>
+                <!-- 屈折あり：パンくずも一覧の上に浮かぶガラスの板 -->
+                <DataTrigger Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Margin" Value="12,4,12,4"/>
+                    <Setter Property="Padding" Value="6,4,14,4"/>
+                    <Setter Property="CornerRadius" Value="18"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="Panel.ZIndex" Value="1"/>
+                </DataTrigger>
+                <!-- リボンと2段のとき：リボンの板の下半分として、区切り線なしでつなげる -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsLens, Source={x:Static local:DesignState.Current}}" Value="True"/>
+                        <Condition Binding="{Binding IsLensStacked, Source={x:Static local:DesignState.Current}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Margin" Value="12,0,12,4"/>
+                    <Setter Property="Padding" Value="6,4,14,6"/>
+                    <Setter Property="CornerRadius" Value="0"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FooterBarStyle" TargetType="Border" BasedOn="{StaticResource DividedBarStyle}">
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        </Style>
+
+        <!-- ミニプレーヤー。ガラスでは浮いた板 -->
+        <Style x:Key="PlayerBarStyle" TargetType="Border">
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource LayerFillColorDefaultBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                    <Setter Property="Margin" Value="12,4,12,2"/>
+                    <Setter Property="CornerRadius" Value="20"/>
+                    <Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource GlassRim}"/>
+                    <Setter Property="Background" Value="{DynamicResource GlassFillStrong}"/>
+                    <Setter Property="Effect" Value="{StaticResource GlassShadow}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 動画ごとの右クリックメニュー -->
+        <!-- 複数選択中はその全部が対象（見出しは開くときに件数入りに変える） -->
+        <ContextMenu x:Key="ItemMenu" x:Shared="False" Opened="ItemMenu_Opened">
+            <MenuItem Tag="play" Header="{l:T '再生（回数にカウントしない）'}" Click="PlayNoCount_Click" FontWeight="Medium">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE768;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="fromstart" Header="{l:T '最初から再生（回数にカウントしない）'}" Click="PlayFromStart_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE72C;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="ext" Header="{l:T '既定のアプリで開く（回数にカウントしない）'}" Click="OpenExternal_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8A7;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="watched" Header="{l:T '再生済み'}" Click="WatchedMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE739;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="clearpos" Header="{l:T '再生位置の記録を消す'}" Click="ClearPositionMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE7A7;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="fav" Header="{l:T 'お気に入りに追加'}" Click="FavoriteMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE734;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="del" Header="{l:T '削除候補にする'}" InputGestureText="Delete" Click="DeleteCandidateMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="tags" Header="{l:T 'タグを編集...'}" InputGestureText="Ctrl+E" Click="EditTagsMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8EC;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="keep" Header="{l:T 'これを残して、ほかを削除候補にする'}" Click="KeepThisOne_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE73E;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="move" Header="{l:T '指定フォルダへ移動...'}" Click="MoveSelected_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8DE;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="exif" Header="{l:T '撮影情報（EXIF）を表示'}" Click="ExifMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE946;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="resize" Header="{l:T '画像のサイズを変更...'}" Click="ResizeMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE740;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Tag="infolder" Header="{l:T 'このファイルのフォルダを表示'}" Click="ShowInFolderView_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8DA;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T 'エクスプローラーで表示'}" Click="OpenFolder_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE838;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="copy" Header="{l:T 'パスをコピー'}" Click="CopyPath_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Tag="reset" Header="{l:T '再生回数をリセット'}" Click="ResetCount_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE777;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Tag="props" Header="{l:T 'プロパティ'}" InputGestureText="Alt+Enter" Click="ItemProperties_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE946;"/></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
+        <!-- 一覧の何もない所の右クリックメニュー -->
+        <ContextMenu x:Key="ViewMenu" x:Shared="False">
+            <MenuItem Header="{l:T '再スキャン'}" InputGestureText="F5" Click="Rescan_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE72C;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T '今のフォルダのプロパティ'}" Click="CurrentFolderProperties_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="{l:T '設定（プロパティ）...'}" Click="Settings_Click" FontWeight="Medium">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE713;"/></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
+        <!-- お気に入りの ☆ ボタン（お気に入りなら常に、そうでなければマウスを乗せたとき・選択中に表示） -->
+        <Style x:Key="FavButton" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="ToolTip" Value="{l:T 'お気に入りに追加'}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="14" Background="{StaticResource BadgeBackground}">
+                            <TextBlock x:Name="Star" Style="{StaticResource IconText}" Text="&#xE734;" FontSize="14"
+                                       Foreground="White"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                <Setter TargetName="Star" Property="Text" Value="&#xE735;"/>
+                                <Setter TargetName="Star" Property="Foreground" Value="#FFFFC83D"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E0000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="ToolTip" Value="{l:T 'お気に入りから外す'}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 削除候補の印（赤いゴミ箱）。印が付いているときだけ表示 -->
+        <!-- 動画：最後まで再生済みの印 -->
+        <Style x:Key="WatchedBadge" TargetType="Border">
+            <!-- 黒い丸に白いチェック -->
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="#E6000000"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsWatched}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DelBadge" TargetType="Border">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="#E6C42B1C"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="ToolTip" Value="{l:T '削除候補（ファイルは削除されていません）'}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDeleteCandidate}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== タブ ===== -->
+        <ContextMenu x:Key="TabMenu" x:Shared="False">
+            <MenuItem Header="{l:T '名前を変更'}" InputGestureText="F2" Click="RenameTab_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8AC;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T 'フォルダ設定...'}" Click="TabFolders_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{l:T '再スキャン'}" Click="TabRescan_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE72C;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="{l:T 'タブを閉じる'}" InputGestureText="Ctrl+W" Click="CloseTabMenu_Click" IsEnabled="{Binding CanClose}">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE711;"/></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
+        <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
+            <EventSetter Event="MouseDoubleClick" Handler="Tab_DoubleClick"/>
+            <EventSetter Event="PreviewMouseDown" Handler="Tab_PreviewMouseDown"/>
+            <Setter Property="ContextMenu" Value="{StaticResource TabMenu}"/>
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="700"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Height="38" MinWidth="140" MaxWidth="240" Margin="0,0,2,0"
+                                Padding="12,0,6,0" CornerRadius="8,8,0,0" BorderThickness="1,1,1,0"
+                                Background="Transparent" BorderBrush="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                            </Trigger>
+                            <!-- ガラス：タブは丸い板。選択中は明るいガラス -->
+                            <DataTrigger Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True">
+                                <Setter TargetName="Bd" Property="CornerRadius" Value="12"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1"/>
+                                <Setter TargetName="Bd" Property="Height" Value="34"/>
+                                <Setter TargetName="Bd" Property="Margin" Value="0,2,4,6"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsGlass, Source={x:Static local:DesignState.Current}}" Value="True"/>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource GlassFillStrong}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource GlassRim}"/>
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="TabHeaderTemplate" DataType="{x:Type local:LibraryTab}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource IconText}" Text="{Binding Icon}" FontSize="13" Margin="0,0,8,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBox Grid.Column="1" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                         MinHeight="0" Height="28" MinWidth="140" Padding="6,0" VerticalContentAlignment="Center"
+                         Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                         IsVisibleChanged="RenameBox_IsVisibleChanged"
+                         PreviewKeyDown="RenameBox_PreviewKeyDown"
+                         LostKeyboardFocus="RenameBox_LostKeyboardFocus"/>
+                <Button Grid.Column="2" Style="{StaticResource SubtleIconButton}" Width="24" Height="24" Margin="6,0,0,0"
+                        Click="CloseTab_Click" ToolTip="{l:T 'タブを閉じる（Ctrl+W）'}"
+                        Visibility="{Binding CanClose, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE711;" FontSize="10"/>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <!-- サムネイル一覧のタイル -->
+        <Style x:Key="TileItemStyle" TargetType="ListBoxItem">
+            <EventSetter Event="MouseDoubleClick" Handler="Item_DoubleClick"/>
+            <Setter Property="ContextMenu" Value="{StaticResource ItemMenu}"/>
+            <Setter Property="ToolTip" Value="{Binding LocationsText}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="1200"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <!-- 角丸はサムネイル（6）＋内側の余白（8）に合わせて同心に -->
+                        <Grid Margin="4" SnapsToDevicePixels="True">
+                            <!-- ガラス：タイルごとの薄いガラス板（標準では出さない） -->
+                            <Border Style="{StaticResource GlassOnly}" CornerRadius="12" BorderThickness="1"
+                                    Background="{DynamicResource GlassTileFill}" BorderBrush="{DynamicResource GlassRim}"/>
+                            <Border x:Name="SelFill" CornerRadius="12" Visibility="Collapsed"
+                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Border x:Name="Hover" CornerRadius="12" Opacity="0"
+                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Border Padding="8" Background="Transparent">
+                                <ContentPresenter/>
+                            </Border>
+                            <Border x:Name="Ring" CornerRadius="12" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource HoverIn}"/></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HoverOut}"/></Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="SelFill" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 曲のタイル中央の再生ボタン。マウスを乗せたときに出て、再生中の曲は音量アイコンを常に出す -->
+        <Style x:Key="TrackPlayButton" TargetType="Button">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="ToolTip" Value="{l:T '再生'}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="24" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                            <TextBlock x:Name="Icon" Style="{StaticResource IconText}" Text="&#xF5B0;" FontSize="18"
+                                       Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Margin="2,0,0,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsNowPlaying}" Value="True">
+                                <Setter TargetName="Icon" Property="Text" Value="&#xE995;"/>
+                                <Setter TargetName="Icon" Property="Margin" Value="0"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillColorSecondaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMusic}" Value="True"/>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding IsNowPlaying}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Setter Property="ToolTip" Value="{l:T '再生中（クリックで一時停止／再開）'}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:VideoItem}">
+            <StackPanel>
+                <Grid Width="{DynamicResource ThumbWidth}" Height="{DynamicResource ThumbHeight}" Tag="Thumb">
+                    <Border CornerRadius="6" Background="{StaticResource ThumbBackground}"/>
+                    <!-- 読み込み前のプレースホルダー -->
+                    <TextBlock Text="{Binding PlaceholderGlyph}" FontSize="28" Foreground="#55FFFFFF">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Border CornerRadius="6">
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="Uniform"/>
+                        </Border.Background>
+                    </Border>
+                    <!-- プレビュー（カーソルを乗せている間だけ動画が入る） -->
+                    <Border Tag="PreviewSlot" CornerRadius="6" IsHitTestVisible="False"/>
+
+                    <!-- 再生回数バッジ -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                            CornerRadius="4" Padding="6,2,7,2" Background="{StaticResource BadgeBackground}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PlayCount}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="{Binding CountGlyph}" FontSize="10" Foreground="White" Margin="0,1,4,0"/>
+                            <TextBlock Text="{Binding PlayCount}" Foreground="White" FontSize="12" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- RAW+JPEG をまとめているときの印 -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" CornerRadius="4" Padding="5,1,6,1" Background="{StaticResource BadgeBackground}"
+                            ToolTip="{l:T '同じ名前の RAW と JPEG を1枚にまとめて表示しています'}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PairText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding PairText}" Foreground="White" FontSize="10.5" FontWeight="Medium"/>
+                    </Border>
+                    <!-- 曲：再生ボタン（マウスを乗せたとき）・再生中の印 -->
+                    <Button Style="{StaticResource TrackPlayButton}" Click="PlayTrack_Click"/>
+
+                    <!-- お気に入り・削除候補 -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                        <Button Style="{StaticResource FavButton}" Click="Fav_Click"/>
+                        <Border Style="{StaticResource DelBadge}"><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" FontSize="13" Foreground="White"/></Border>
+                    </StackPanel>
+
+                    <!-- 重複バッジ -->
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6"
+                            CornerRadius="4" Padding="6,2" Background="{StaticResource BadgeBackground}"
+                            ToolTip="{l:T '同じファイルが複数の場所にあります'}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DuplicateText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" FontSize="10" Foreground="White" Margin="0,1,4,0"/>
+                            <TextBlock Text="{Binding DuplicateText}" Foreground="White" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 動画の再生位置（下端のバー）・最後まで再生済みの印 -->
+                    <local:PlaybackBar Progress="{Binding WatchProgress, Mode=OneWay}" Watched="{Binding IsWatched, Mode=OneWay}"
+                                      InProgress="{Binding IsInProgress, Mode=OneWay}"/>
+                    <Border Style="{StaticResource WatchedBadge}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6,6,6,10">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Grid>
+
+                <TextBlock Text="{Binding PrimaryText}" Margin="2,8,2,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           LineStackingStrategy="BlockLineHeight" LineHeight="18" MaxHeight="36"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <TextBlock Text="{Binding SecondaryText}" Margin="2,2,2,0" FontSize="12" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== フォルダ表示 ===== -->
+        <ContextMenu x:Key="FolderMenu" x:Shared="False" Opened="FolderMenu_Opened">
+            <MenuItem Header="{l:T '開く'}" Click="OpenFolderNode_Click" FontWeight="Medium">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE838;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="fav" Header="{l:T 'お気に入りに追加'}" Click="FolderFavoriteMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE734;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="real" Header="{l:T 'エクスプローラーで開く'}" Click="FolderNodeExplorer_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8DA;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="real" Header="{l:T 'パスをコピー'}" Click="FolderNodeCopyPath_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator Tag="groupmove"/>
+            <MenuItem Tag="groupmove" Header="{l:T 'このグループを指定フォルダへ移動...'}" Click="MoveGroupMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8DE;"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Tag="exclude" Header="{l:T 'このフォルダを除外...'}" Click="ExcludeFolderMenu_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8D8;"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Tag="addto" Header="{l:T 'ほかのタブの表示対象に追加'}">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xECC8;"/></MenuItem.Icon>
+                <!-- 中身は開いたときに作る（タブの一覧） -->
+                <MenuItem Header="{l:T '（なし）'}" IsEnabled="False"/>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Tag="real" Header="{l:T 'プロパティ'}" InputGestureText="Alt+Enter" Click="FolderNodeProperties_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE946;"/></MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
+        <Style x:Key="FolderItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource TileItemStyle}">
+            <Setter Property="ContextMenu" Value="{StaticResource FolderMenu}"/>
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}"/>
+        </Style>
+
+        <DataTemplate x:Key="FolderTemplate" DataType="{x:Type local:FolderNode}">
+            <StackPanel>
+                <Grid Width="{DynamicResource ThumbWidth}" Height="{DynamicResource ThumbHeight}">
+                    <!-- 後ろに重なったカード（中に動画が束ねられている印。「重ねたカード」では部品が自分で描く） -->
+                    <Grid Visibility="{DynamicResource FolderDecorationVisibility}">
+                        <Border Margin="26,0" Height="14" VerticalAlignment="Top" CornerRadius="6,6,0,0"
+                                Background="{DynamicResource TextFillColorTertiaryBrush}" Opacity="0.35"/>
+                        <Border Margin="13,5,13,0" Height="14" VerticalAlignment="Top" CornerRadius="6,6,0,0"
+                                Background="{DynamicResource TextFillColorTertiaryBrush}" Opacity="0.7"/>
+                    </Grid>
+                    <!-- 中の動画のサムネイル（見せ方はタブごとに選べる） -->
+                    <local:FolderPreview Node="{Binding}" Kind="{DynamicResource FolderPreviewKind}"
+                                         StackScale="{DynamicResource FolderStackScale}"
+                                         Margin="{DynamicResource FolderPreviewMargin}"/>
+                    <!-- 動画の本数 -->
+                    <Border HorizontalAlignment="Left" VerticalAlignment="{DynamicResource FolderBadgeVAlign}"
+                            Margin="{DynamicResource FolderBadgeMargin}" IsHitTestVisible="False"
+                            CornerRadius="4" Padding="7,3,8,3" Background="{StaticResource BadgeBackground}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="{Binding BadgeGlyph}" FontSize="12" Foreground="White" Margin="0,1,6,0"/>
+                            <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="12" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Border>
+                    <!-- お気に入りの ☆（フォルダ） -->
+                    <Button Style="{StaticResource FavButton}" Click="Fav_Click"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"/>
+                </Grid>
+
+                <TextBlock Text="{Binding Name}" Margin="2,8,2,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           LineStackingStrategy="BlockLineHeight" LineHeight="18" MaxHeight="36" FontWeight="Medium"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <TextBlock Text="{Binding MetaText}" Margin="2,2,2,0" FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== サムネイルのみ ===== -->
+        <Style x:Key="ThumbOnlyItemStyle" TargetType="ListBoxItem">
+            <EventSetter Event="MouseDoubleClick" Handler="Item_DoubleClick"/>
+            <Setter Property="ContextMenu" Value="{StaticResource ItemMenu}"/>
+            <Setter Property="ToolTip" Value="{Binding DetailText}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Margin="{DynamicResource DenseItemMargin}">
+                            <ContentPresenter/>
+                            <!-- マウスを乗せたとき少し明るく、選択中はアクセント色の枠 -->
+                            <Border x:Name="Hover" CornerRadius="6" Background="#16FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="Bd" CornerRadius="6" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource HoverIn}"/></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HoverOut}"/></Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="ThumbOnlyTemplate" DataType="{x:Type local:VideoItem}">
+            <!-- 大きさはパネルが決める（横幅いっぱいに隙間なく敷き詰める） -->
+            <Grid Tag="Thumb">
+                <Border CornerRadius="6" Background="{StaticResource ThumbBackground}"/>
+                <TextBlock Text="{Binding PlaceholderGlyph}" FontSize="28" Foreground="#55FFFFFF">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Border CornerRadius="6">
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="{Binding ThumbStretch, Mode=OneTime}"/>
+                    </Border.Background>
+                </Border>
+                <!-- プレビュー -->
+                <Border Tag="PreviewSlot" Uid="Fill" CornerRadius="6" IsHitTestVisible="False"/>
+                <!-- サムネイル内の文字（オプション）。下側を暗くグラデーションして白文字で重ねる -->
+                <Border VerticalAlignment="Bottom" CornerRadius="0,0,6,6" Padding="10,22,10,7"
+                        IsHitTestVisible="False" Visibility="{DynamicResource ThumbInfoVisibility}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0"/>
+                            <GradientStop Color="#99000000" Offset="0.45"/>
+                            <GradientStop Color="#D9000000" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel>
+                        <TextBlock Text="{Binding OverlayTitle}" Foreground="White" FontWeight="Medium"
+                                   FontSize="{DynamicResource ThumbInfoFontSize}"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource ThumbInfoLineHeight}"
+                                   MaxHeight="{DynamicResource ThumbInfoMaxHeight}"/>
+                        <TextBlock Text="{Binding InfoText}" Foreground="#E6FFFFFF" FontSize="11" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" Visibility="{DynamicResource ThumbDetailVisibility}"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                    <Button Style="{StaticResource FavButton}" Click="Fav_Click"/>
+                    <Border Style="{StaticResource DelBadge}"><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" FontSize="13" Foreground="White"/></Border>
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6">
+                <Border HorizontalAlignment="Right"
+                        CornerRadius="4" Padding="5,1,6,1" Background="{StaticResource BadgeBackground}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding PlayCount}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="{Binding CountGlyph}" FontSize="9" Foreground="White" Margin="0,1,3,0"/>
+                        <TextBlock Text="{Binding PlayCount}" Foreground="White" FontSize="11" FontWeight="Medium"/>
+                    </StackPanel>
+                </Border>
+                <Border HorizontalAlignment="Right" Margin="0,4,0,0" CornerRadius="4" Padding="5,1,6,1" Background="{StaticResource BadgeBackground}"
+                        ToolTip="{l:T '同じ名前の RAW と JPEG を1枚にまとめて表示しています'}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding PairText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding PairText}" Foreground="White" FontSize="10.5" FontWeight="Medium"/>
+                </Border>
+                <Border Style="{StaticResource WatchedBadge}" HorizontalAlignment="Right" Margin="0,4,0,0" Width="20" Height="20" CornerRadius="10">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="11" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                </StackPanel>
+                <Button Style="{StaticResource TrackPlayButton}" Click="PlayTrack_Click"/>
+                <!-- 動画の再生位置（下端のバー） -->
+                <local:PlaybackBar Progress="{Binding WatchProgress, Mode=OneWay}" Watched="{Binding IsWatched, Mode=OneWay}"
+                                      InProgress="{Binding IsInProgress, Mode=OneWay}"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- フォルダ表示でサムネイル内に文字を出すときのフォルダのタイル（中の動画を敷き詰め、名前を重ねる） -->
+        <Style x:Key="FolderThumbItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ThumbOnlyItemStyle}">
+            <Setter Property="ContextMenu" Value="{StaticResource FolderMenu}"/>
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}"/>
+        </Style>
+
+        <DataTemplate x:Key="FolderThumbTemplate" DataType="{x:Type local:FolderNode}">
+            <Grid>
+                <local:FolderPreview Node="{Binding}" Kind="{DynamicResource FolderPreviewKind}"
+                                     StackScale="{DynamicResource FolderStackScale}"/>
+                <!-- フォルダ名（常に表示）と詳細。フィルム帯のときは帯を隠さないよう上に出す。
+                     重ねたカードのときは手前のカードの幅だけ -->
+                <Grid IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{DynamicResource FolderOverlayFront}"/>
+                        <ColumnDefinition Width="{DynamicResource FolderOverlayRest}"/>
+                    </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" VerticalAlignment="{DynamicResource FolderOverlayVAlign}" CornerRadius="{DynamicResource FolderOverlayCorner}"
+                        Padding="{DynamicResource FolderOverlayPadding}" Background="{DynamicResource FolderOverlayBrush}"
+                        IsHitTestVisible="False">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource IconText}" Text="&#xE8B7;" Foreground="White"
+                                       FontSize="{DynamicResource ThumbInfoFontSize}" Margin="0,0,6,0" VerticalAlignment="Top"
+                                       Padding="0,2,0,0"/>
+                            <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="Medium"
+                                       FontSize="{DynamicResource ThumbInfoFontSize}"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                       LineStackingStrategy="BlockLineHeight" LineHeight="{DynamicResource ThumbInfoLineHeight}"
+                                       MaxHeight="{DynamicResource ThumbInfoMaxHeight}"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding MetaText}" Foreground="#E6FFFFFF" FontSize="11" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" Visibility="{DynamicResource ThumbDetailVisibility}"/>
+                    </StackPanel>
+                </Border>
+                </Grid>
+                <!-- お気に入りの ☆ と動画の本数 -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6">
+                    <Button Style="{StaticResource FavButton}" Click="Fav_Click" Margin="0,0,6,0"/>
+                    <Border CornerRadius="4" Padding="6,2,7,2" Background="{StaticResource BadgeBackground}" IsHitTestVisible="False"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="{Binding BadgeGlyph}" FontSize="11" Foreground="White" Margin="0,1,5,0"/>
+                            <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="11" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 棚表示の動画（サムネイル内に文字を出すとき）。大きさは固定 -->
+        <Style x:Key="ShelfThumbItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource ThumbOnlyItemStyle}">
+            <Setter Property="Width" Value="{DynamicResource ShelfTileWidth}"/>
+            <Setter Property="Height" Value="{DynamicResource ShelfTileHeight}"/>
+        </Style>
+        <local:TileTemplateSelector x:Key="TileTemplateSelector"
+                                    Video="{StaticResource TileTemplate}" Folder="{StaticResource FolderTemplate}"/>
+        <local:TileStyleSelector x:Key="TileStyleSelector"
+                                 Video="{StaticResource TileItemStyle}" Folder="{StaticResource FolderItemStyle}"/>
+        <local:TileTemplateSelector x:Key="ThumbOnlyTemplateSelector"
+                                    Video="{StaticResource ThumbOnlyTemplate}" Folder="{StaticResource FolderThumbTemplate}"/>
+        <local:TileStyleSelector x:Key="ThumbOnlyStyleSelector"
+                                 Video="{StaticResource ThumbOnlyItemStyle}" Folder="{StaticResource FolderThumbItemStyle}"/>
+
+        <!-- パンくずリストのボタン -->
+        <Style x:Key="CrumbButton" TargetType="Button" BasedOn="{StaticResource SubtleIconButton}">
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ガラス：ウィンドウ全体の背景のにじんだ光（標準では出さない） -->
+        <Border x:Name="GlassAmbient" Grid.RowSpan="2" IsHitTestVisible="False" Style="{StaticResource GlassOnly}"
+                Background="{DynamicResource GlassAmbientBrush}"/>
+
+        <!-- ===== タブ ===== -->
+        <Grid x:Name="TabStripHost" Grid.Row="0" Margin="10,6,10,-1" Panel.ZIndex="1"
+              SizeChanged="TabStripHost_SizeChanged">
+            <StackPanel Orientation="Horizontal">
+                <ListBox x:Name="TabList" BorderThickness="0" Background="Transparent" Padding="0"
+                         SelectionMode="Single" IsSynchronizedWithCurrentItem="False"
+                         ItemContainerStyle="{StaticResource TabItemStyle}"
+                         ItemTemplate="{StaticResource TabHeaderTemplate}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         ScrollViewer.CanContentScroll="False"
+                         SelectionChanged="TabList_SelectionChanged"
+                         PreviewMouseWheel="TabList_PreviewMouseWheel">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <Button Style="{StaticResource SubtleIconButton}" Click="NewTab_Click" Margin="4,0,0,1"
+                        VerticalAlignment="Center" ToolTip="{l:T '新しいタブ（Ctrl+T）'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE710;"/>
+                </Button>
+            </StackPanel>
+
+            <StackPanel x:Name="TabStripRight" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <!-- リボン（上部のコマンドバー）の折りたたみ -->
+            <Button x:Name="RibbonButton" Style="{StaticResource CrumbButton}" Click="Ribbon_Click" Margin="0,0,4,1"
+                    VerticalAlignment="Center" ToolTip="{l:T 'リボンを折りたたむ（Ctrl+F1）'}">
+                <TextBlock x:Name="RibbonIcon" Style="{StaticResource IconText}" Text="&#xE70E;" FontSize="12"/>
+            </Button>
+            <!-- テーマ（ライト／ダーク） -->
+            <Button x:Name="ThemeButton" Style="{StaticResource CrumbButton}" Click="Theme_Click" FontSize="13"
+                    VerticalAlignment="Center" Margin="0,0,0,1"
+                    ToolTip="{l:T 'ライト／ダークの切り替え（Ctrl+Shift+D）'}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="ThemeIcon" Style="{StaticResource IconText}" Text="&#xE793;" Margin="0,1,8,0"/>
+                    <TextBlock x:Name="ThemeLabel" Text="{l:T 'テーマ'}" VerticalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE70D;" FontSize="9" Margin="8,2,0,0"/>
+                </StackPanel>
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="ThemeSystemItem" Header="{l:T 'システムに合わせる'}" Tag="System" Click="ThemeItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE7F4;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="ThemeLightItem" Header="{l:T 'ライト'}" Tag="Light" Click="ThemeItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE706;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="ThemeDarkItem" Header="{l:T 'ダーク'}" Tag="Dark" Click="ThemeItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE708;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem x:Name="DesignStandardItem" Header="{l:T '標準のデザイン'}" Tag="Standard" Click="DesignItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE737;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="DesignGlassItem" Header="{l:T 'ガラス（Liquid Glass 風）'}" Tag="Glass" Click="DesignItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE790;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="DesignLensItem" Header="{l:T 'ガラス（屈折あり・少し重い）'}" Tag="GlassLens" Click="DesignItem_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8B9;"/></MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== 選択中のタブの中身 ===== -->
+        <Border x:Name="ContentShell" Grid.Row="1" Style="{StaticResource ContentShellStyle}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== コマンドバー（リボン。折りたためる） ===== -->
+        <Border x:Name="CommandBar" Grid.Row="0" Style="{StaticResource CommandBarStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <!-- 残りの幅はまず検索欄へ（最大 380）。余った分が間の余白 -->
+                    <ColumnDefinition Width="1000*" MaxWidth="380"/>
+                    <ColumnDefinition Width="*" MinWidth="16"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>                <!-- 屈折あり：この板の後ろの画面を写して曲げるガラス（一番下に敷く） -->
+                <local:LiquidGlassBackdrop x:Name="CommandBackdrop" Grid.ColumnSpan="3" Style="{StaticResource LensOnly}"
+                                           AmbientSource="{Binding ElementName=GlassAmbient}" ContentSource="{Binding ElementName=ListArea}"/>
+
+                <!-- 検索・お気に入りだけ表示 -->
+                <DockPanel Grid.Column="0">
+                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentGroup}" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <ToggleButton x:Name="FavFilterButton" Style="{StaticResource SegmentButton}" Padding="8,0"
+                                          Checked="FavFilter_Changed" Unchecked="FavFilter_Changed" ToolTip="{l:T 'お気に入りだけ表示'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="FavFilterIcon" Style="{StaticResource IconText}" Text="&#xE734;"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="DelFilterButton" Style="{StaticResource SegmentButton}" Padding="8,0"
+                                          Checked="DelFilter_Changed" Unchecked="DelFilter_Changed" ToolTip="{l:T '削除候補だけ表示'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/>
+                            </ToggleButton>
+                            <ToggleButton x:Name="ProgressFilterButton" Style="{StaticResource SegmentButton}" Padding="8,0"
+                                          Checked="ProgressFilter_Changed" Unchecked="ProgressFilter_Changed" ToolTip="{l:T '再生途中の動画だけ表示'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE916;"/>
+                            </ToggleButton>
+                            <ToggleButton x:Name="DupFilterButton" Style="{StaticResource SegmentButton}" Padding="8,0"
+                                          Checked="DupFilter_Changed" Unchecked="DupFilter_Changed" ToolTip="{l:T '重複のある動画だけ表示'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;"/>
+                            </ToggleButton>
+                            <!-- 画像タブ：同じ名前の RAW と JPEG の見せ方 -->
+                            <ToggleButton x:Name="RawJpegButton" Style="{StaticResource SegmentButton}" Padding="8,0"
+                                          Visibility="Collapsed" Click="RawJpeg_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="RawJpegLabel" Text="RAW" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE70D;" FontSize="8" Margin="4,2,0,0"/>
+                                </StackPanel>
+                                <ToggleButton.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem x:Name="RawJpegBothItem" Header="{l:T 'RAW と JPEG を両方表示'}" Tag="Both" Click="RawJpegItem_Click"/>
+                                        <MenuItem x:Name="RawJpegJpegItem" Header="{l:T 'JPEG だけ表示（同じ名前の RAW はまとめる）'}" Tag="Jpeg" Click="RawJpegItem_Click"/>
+                                        <MenuItem x:Name="RawJpegRawItem" Header="{l:T 'RAW だけ表示（同じ名前の JPEG はまとめる）'}" Tag="Raw" Click="RawJpegItem_Click"/>
+                                    </ContextMenu>
+                                </ToggleButton.ContextMenu>
+                            </ToggleButton>
+                        </StackPanel>
+                    </Border>
+                    <Grid Height="32">
+                        <TextBox x:Name="SearchBox" Padding="34,0,8,0" VerticalContentAlignment="Center"
+                                 TextChanged="Search_Changed"/>
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE721;" HorizontalAlignment="Left" Margin="12,0,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsHitTestVisible="False"/>
+                        <TextBlock x:Name="SearchPlaceholder" Text="{l:T '名前・フォルダで検索（Ctrl+F）'}" Margin="36,0,0,0"
+                                   VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                    </Grid>
+                </DockPanel>
+
+                <StackPanel x:Name="RibbonRight" Grid.Column="2" Orientation="Horizontal">
+                    <!-- 表示モードに応じて出すもの（表示切替の左に出す。表示切替より右の位置は変わらない） -->
+                    <!-- フォルダの見せ方（フォルダ表示のとき）。リボンを折りたたんだとき・幅が足りないときはパンくずの行へ移す -->
+                    <!-- タグ表示のまとめ方（音楽タブでタグ表示のときだけ出す）。幅が足りないときはパンくずの行（TagGroupCrumbSlot）へ移す -->
+                    <Border x:Name="TagGroupTopSlot">
+                    <Border x:Name="TagGroupHost" Style="{StaticResource SegmentGroup}" Margin="0,0,8,0" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                        <!-- 画像：EXIF でまとめる -->
+                        <StackPanel x:Name="TagImageGroups" Orientation="Horizontal" Visibility="Collapsed">
+                            <RadioButton x:Name="TagDateButton" GroupName="TagGroupImage" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Date" ToolTip="{l:T '撮影日でまとめる（年 → 月 → 日）&#x0a;撮影日時が無い画像は、ファイル名の日付、それも無ければ作成日時・更新日時の古い方で代用'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE787;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagCameraButton" GroupName="TagGroupImage" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Camera" ToolTip="{l:T 'カメラでまとめる（カメラ → 年月）&#x0a;カメラの情報が無い画像は「（カメラ情報なし）」に'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE722;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagLensButton" GroupName="TagGroupImage" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Lens" ToolTip="{l:T 'レンズでまとめる（レンズ → 年月）&#x0a;レンズの情報が無い画像は「（レンズ情報なし）」に'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE71E;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagSimilarButton" GroupName="TagGroupImage" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Similar" ToolTip="{l:T '似ている写真をまとめる（連写・同じ構図・サイズ違いで保存したものなど）&#x0a;グループを開くと、ビューアーで2枚を並べて比べられる'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8B9;"/>
+                            </RadioButton>
+                        </StackPanel>
+                        <!-- 曲：タグでまとめる -->
+                        <StackPanel x:Name="TagMusicGroups" Orientation="Horizontal">
+                            <RadioButton x:Name="TagArtistButton" GroupName="TagGroup" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Artist" ToolTip="{l:T 'アーティストでまとめる（アーティスト → アルバム → 曲）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE77B;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagAlbumButton" GroupName="TagGroup" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Album" ToolTip="{l:T 'アルバムでまとめる（アルバム → 曲）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE93C;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagGenreButton" GroupName="TagGroup" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Genre" ToolTip="{l:T 'ジャンルでまとめる（ジャンル → アルバム → 曲）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE90B;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="TagYearButton" GroupName="TagGroup" Style="{StaticResource SegmentButton}"
+                                         Checked="TagGroup_Checked" Tag="Year" ToolTip="{l:T '年でまとめる（年 → アルバム → 曲）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE787;"/>
+                            </RadioButton>
+                        </StackPanel>
+                        <!-- 自分用のタグ（どの種類のタブでも） -->
+                        <RadioButton x:Name="TagMyButton" GroupName="TagGroup" Style="{StaticResource SegmentButton}"
+                                     Checked="TagGroup_Checked" Tag="MyTag" ToolTip="{l:T '自分用のタグでまとめる（タグ → ファイル）&#x0a;タグは右クリック →「タグを編集」（Ctrl+E）で付ける。タグが複数あればそれぞれに入る'}">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8EC;"/>
+                        </RadioButton>
+                        </StackPanel>
+                    </Border>
+                    </Border>
+
+                    <Border x:Name="FolderKindTopHost" Margin="0,0,8,0" Visibility="Collapsed"/>
+
+                    <!-- サムネイル内の文字（サムネイルのみ表示・フォルダ表示のときだけ出す）。アイコンで選ぶ -->
+                    <Border x:Name="ThumbInfoGroup" Style="{StaticResource SegmentGroup}" Margin="0,0,8,0" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="InfoNoneButton" GroupName="Info" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbInfo_Checked" Tag="None" ToolTip="{l:T '文字を表示しない'}">
+                                <Grid Width="16" Height="16">
+                                    <!-- サムネイルのみ：枠だけ ／ フォルダ表示：枠の下に名前 -->
+                                    <Path x:Name="InfoNoneIcon" Data="{StaticResource InfoFrameGeometry}" StrokeThickness="1"
+                                          Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                    <Grid x:Name="InfoBelowIcon" Visibility="Collapsed">
+                                        <Path Data="M3,1.5 H13 A1.5,1.5 0 0 1 14.5,3 V8.5 A1.5,1.5 0 0 1 13,10 H3 A1.5,1.5 0 0 1 1.5,8.5 V3 A1.5,1.5 0 0 1 3,1.5 Z"
+                                              StrokeThickness="1" Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                        <Path Data="M2.5,12.6 H11.5 V13.8 H2.5 Z" Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                    </Grid>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton x:Name="InfoNameButton" GroupName="Info" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbInfo_Checked" Tag="Name" ToolTip="{l:T 'サムネイルの中にファイル名を表示（タイトルタグがあればタイトル、なければ拡張子なしのファイル名）'}">
+                                <Grid Width="16" Height="16">
+                                    <Path Data="{StaticResource InfoFrameGeometry}" StrokeThickness="1"
+                                          Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                    <Path Data="M3.8,9.8 H11.5 V11.2 H3.8 Z" Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton x:Name="InfoDetailButton" GroupName="Info" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbInfo_Checked" Tag="Detail" ToolTip="{l:T 'サムネイルの中にファイル名＋日付・サイズ・フォルダを表示'}">
+                                <Grid Width="16" Height="16">
+                                    <Path Data="{StaticResource InfoFrameGeometry}" StrokeThickness="1"
+                                          Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                    <Path Data="M3.8,7.4 H12.2 V8.7 H3.8 Z M3.8,10.2 H9 V11.4 H3.8 Z"
+                                          Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+                                </Grid>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 表示切替 -->
+                    <Border x:Name="ViewSegment" Style="{StaticResource SegmentGroup}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="ViewGridButton" GroupName="View" Style="{StaticResource SegmentButton}"
+                                         Checked="ViewMode_Checked" Tag="Grid" ToolTip="{l:T 'サムネイル一覧（すべて）（Ctrl+Shift+1）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE80A;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="ViewThumbsButton" GroupName="View" Style="{StaticResource SegmentButton}"
+                                         Checked="ViewMode_Checked" Tag="Thumbs" ToolTip="{l:T 'サムネイルのみ（Ctrl+Shift+2）&#x0a;ファイル名はマウスを乗せると表示。右のアイコンでサムネイル内に常に表示も可'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE91B;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="ViewFolderButton" GroupName="View" Style="{StaticResource SegmentButton}"
+                                         Checked="ViewMode_Checked" Tag="Folder" ToolTip="{l:T 'フォルダ表示（Ctrl+Shift+3）'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;"/>
+                            </RadioButton>
+                            <!-- 音楽タブ：タグ表示（曲のタグでまとめたフォルダ表示） -->
+                            <RadioButton x:Name="ViewTagButton" GroupName="View" Style="{StaticResource SegmentButton}" Visibility="Collapsed"
+                                         Checked="ViewMode_Checked" Tag="Tag" ToolTip="{l:T 'タグ表示（Ctrl+Shift+5）&#x0a;曲のタグ（アーティスト・アルバム・ジャンル・年）でまとめる。まとめ方は左のアイコンで選ぶ'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8EC;"/>
+                            </RadioButton>
+                            <RadioButton x:Name="ViewListButton" GroupName="View" Style="{StaticResource SegmentButton}"
+                                         Checked="ViewMode_Checked" Tag="List" ToolTip="{l:T '詳細リスト（Ctrl+Shift+4）&#x0a;Ctrl+Shift+V で表示を順に切り替え'}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8FD;"/>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- サムネイルサイズ。幅が足りないとき（フォルダ・タグ表示）はパンくずの行（SizeCrumbSlot）へ移す -->
+                    <Border x:Name="SizeTopSlot">
+                    <Border x:Name="SizeGroup" Style="{StaticResource SegmentGroup}" Margin="0,0,12,0" ToolTip="{l:T 'サムネイルの大きさ'}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SizeSButton" GroupName="Size" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbSize_Checked" Tag="S" Content="{l:T '小'}"/>
+                            <RadioButton x:Name="SizeMButton" GroupName="Size" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbSize_Checked" Tag="M" Content="{l:T '中'}"/>
+                            <RadioButton x:Name="SizeLButton" GroupName="Size" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbSize_Checked" Tag="L" Content="{l:T '大'}"/>
+                            <RadioButton x:Name="SizeXLButton" GroupName="Size" Style="{StaticResource SegmentButton}"
+                                         Checked="ThumbSize_Checked" Tag="XL" Content="{l:T '特大'}"/>
+                        </StackPanel>
+                    </Border>
+                    </Border>
+                    <!-- 幅が足りず、パンくずの行も無い表示のときは、大きさのボタンを1つにまとめる（押すとメニュー） -->
+                    <Border x:Name="SizeCompactHost" Style="{StaticResource SegmentGroup}" Margin="0,0,12,0" Visibility="Collapsed">
+                        <ToggleButton x:Name="SizeCompactButton" Style="{StaticResource SegmentButton}" Padding="10,0" IsChecked="True"
+                                      Click="SizeCompact_Click" ToolTip="{l:T 'サムネイルの大きさ（クリックで変更）'}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="SizeCompactLabel" Text="{l:T '中'}" VerticalAlignment="Center"/>
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE70D;" FontSize="8" Margin="6,2,0,0"/>
+                            </StackPanel>
+                            <ToggleButton.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{l:T '小'}" Tag="S" Click="SizeCompactItem_Click"/>
+                                    <MenuItem Header="{l:T '中'}" Tag="M" Click="SizeCompactItem_Click"/>
+                                    <MenuItem Header="{l:T '大'}" Tag="L" Click="SizeCompactItem_Click"/>
+                                    <MenuItem Header="{l:T '特大'}" Tag="XL" Click="SizeCompactItem_Click"/>
+                                </ContextMenu>
+                            </ToggleButton.ContextMenu>
+                        </ToggleButton>
+                    </Border>
+
+                    <!-- 並び順 -->
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE8CB;" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <ComboBox x:Name="SortCombo" Width="124" Height="32" SelectionChanged="Sort_Changed"
+                              VerticalContentAlignment="Center">
+                        <ComboBoxItem Content="{l:T '名前順'}" Tag="Name"/>
+                        <ComboBoxItem Content="{l:T '日付順'}" Tag="Date"/>
+                        <ComboBoxItem Content="{l:T '再生回数順'}" Tag="PlayCount"/>
+                    </ComboBox>
+                    <Button x:Name="SortDirButton" Style="{StaticResource ToolbarButton}" Click="SortDir_Click" Margin="4,0,12,0" Padding="0">
+                        <TextBlock x:Name="SortDirIcon" Style="{StaticResource IconText}" Text="&#xE74A;"/>
+                    </Button>
+
+                    <!-- 区切り（操作のまとまりとの間） -->
+                    <Border Width="1" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"
+                            Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+
+                    <!-- 操作（幅が足りないときは文字を隠してアイコンだけにする：UpdateRibbonCompact） -->
+                    <Button Style="{StaticResource ToolbarButton}" Click="Folders_Click" Margin="0,0,4,0" ToolTip="{l:T '一覧化するフォルダを設定'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;"/>
+                            <TextBlock x:Name="FoldersLabel" Text="{l:T 'フォルダ'}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="RescanButton" Style="{StaticResource ToolbarButton}" Click="Rescan_Click" Padding="0" Margin="0,0,4,0"
+                            ToolTip="{l:T '再スキャン（F5）'}">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;"/>
+                    </Button>
+                    <!-- 画像タブ：選んだ画像ファイルの大きさ（ピクセル数）を変える -->
+                    <Button x:Name="ResizeButton" Style="{StaticResource ToolbarButton}" Click="ResizeToolbar_Click" Margin="0,0,4,0"
+                            Visibility="Collapsed" ToolTip="{l:T '選んだ画像ファイルの大きさ（ピクセル数）を変える（表示の大きさは変わりません）'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE740;"/>
+                            <TextBlock x:Name="ResizeLabel" Text="{l:T 'サイズ変更'}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="MoveButton" Style="{StaticResource ToolbarButton}" Click="MoveMenu_Click" Margin="0,0,4,0"
+                            ToolTip="{l:T '動画を指定フォルダへ移動'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE8DE;"/>
+                            <TextBlock x:Name="MoveLabel" Text="{l:T '移動'}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource IconText}" Text="&#xE70D;" FontSize="9" Margin="6,2,0,0"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:T 'お気に入りを移動...'}" Click="MoveFavorites_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE735;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T '再生回数の上位を移動...'}" Click="MoveTop_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8CB;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T '削除候補を移動...'}" Click="MoveDeleteCandidates_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem x:Name="MoveSelectedMenuItem" Header="{l:T '選択した動画を移動...'}" Click="MoveSelectedToolbar_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8DE;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem x:Name="MoveGroupMenuItem" Header="{l:T '表示中のグループを移動...'}" Click="MoveCurrentGroup_Click" Visibility="Collapsed">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8EC;"/></MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button x:Name="MoreButton" Style="{StaticResource ToolbarButton}" Click="More_Click" Padding="0" ToolTip="{l:T 'その他'}">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE712;"/>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:T '設定（プロパティ）...'}" Click="Settings_Click" FontWeight="Medium">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE713;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="{l:T '再生回数をエクスポート...'}" Click="Export_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xEDE1;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T '再生回数をインポート（統合）...'}" Click="Import_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8B5;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="{l:T '今すぐバックアップ'}" Click="BackupNow_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE74E;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T 'バックアップから復元...'}" Click="Restore_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE777;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="{l:T 'テーマ'}">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE790;"/></MenuItem.Icon>
+                                    <MenuItem x:Name="MenuThemeSystem" Header="{l:T 'システムに合わせる'}" Tag="System" Click="ThemeItem_Click"/>
+                                    <MenuItem x:Name="MenuThemeLight" Header="{l:T 'ライト'}" Tag="Light" Click="ThemeItem_Click"/>
+                                    <MenuItem x:Name="MenuThemeDark" Header="{l:T 'ダーク'}" Tag="Dark" Click="ThemeItem_Click"/>
+                                    <Separator/>
+                                    <MenuItem x:Name="MenuDesignStandard" Header="{l:T '標準のデザイン'}" Tag="Standard" Click="DesignItem_Click"/>
+                                    <MenuItem x:Name="MenuDesignGlass" Header="{l:T 'ガラス（Liquid Glass 風）'}" Tag="Glass" Click="DesignItem_Click"/>
+                                    <MenuItem x:Name="MenuDesignLens" Header="{l:T 'ガラス（屈折あり・少し重い）'}" Tag="GlassLens" Click="DesignItem_Click"/>
+                                </MenuItem>
+                                <MenuItem Header="{l:T 'サムネイル内の文字（サムネイルのみ・フォルダ表示）'}">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8D2;"/></MenuItem.Icon>
+                                    <MenuItem x:Name="MenuInfoNone" Header="{l:T '表示しない'}" Tag="None" Click="ThumbInfoItem_Click"/>
+                                    <MenuItem x:Name="MenuInfoName" Header="{l:T 'ファイル名（タイトルタグ優先・拡張子なし）'}" Tag="Name" Click="ThumbInfoItem_Click"/>
+                                    <MenuItem x:Name="MenuInfoDetail" Header="{l:T 'ファイル名＋日付・サイズ・フォルダ'}" Tag="Detail" Click="ThumbInfoItem_Click"/>
+                                </MenuItem>
+                                <MenuItem x:Name="PrefetchMenuItem" Header="{l:T 'サムネイルをまとめて先に作成'}" IsCheckable="True"
+                                          Click="Prefetch_Click"/>
+                                <MenuItem Header="{l:T 'サムネイルキャッシュをクリア'}" Click="ClearThumbs_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T '使われていないサムネイルを削除...'}" Click="CleanThumbs_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xEA99;"/></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{l:T 'データフォルダを開く'}" Click="OpenDataDir_Click">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE838;"/></MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== フォルダ表示のパンくずリスト ===== -->
+        <Border x:Name="BreadcrumbBar" Grid.Row="1" Style="{StaticResource BreadcrumbBarStyle}" Visibility="Collapsed">
+            <Grid x:Name="BreadcrumbGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>                <!-- 屈折あり：この板の後ろの画面を写して曲げるガラス（一番下に敷く） -->
+                <local:LiquidGlassBackdrop x:Name="CrumbBackdrop" Grid.ColumnSpan="3" Style="{StaticResource LensOnly}"
+                                           AmbientSource="{Binding ElementName=GlassAmbient}" ContentSource="{Binding ElementName=ListArea}"/>
+
+                <DockPanel Grid.Column="0">
+                    <Button x:Name="UpButton" DockPanel.Dock="Left" Style="{StaticResource SubtleIconButton}"
+                            Click="Up_Click" ToolTip="{l:T '上のフォルダへ（Backspace / Alt+↑）'}">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE74A;"/>
+                    </Button>
+                    <Border x:Name="SizeCrumbSlot" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <Border x:Name="TagGroupCrumbSlot" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <ScrollViewer x:Name="CrumbScroll" Margin="6,0,12,0" Focusable="False"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="CrumbPanel" Orientation="Horizontal"/>
+                    </ScrollViewer>
+                </DockPanel>
+                <!-- フォルダの見せ方（タブごと）。ふだんはリボンの表示切替の右（FolderKindTopHost）へ移す -->
+                <Border x:Name="FolderKindCrumbHost" Grid.Column="1">
+                <Border x:Name="FolderKindGroup" Style="{StaticResource SegmentGroup}" Margin="0" ToolTip="{l:T 'フォルダの見せ方'}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="FolderScrubButton" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="Scrub" ToolTip="{l:T '1枚を大きく（マウスを左右に動かすと中のファイルをめくる）'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M1.5,4.5 H14.5 V13.5 H1.5 Z M2,2 H5 M6.5,2 H9.5 M11,2 H14"/>
+                        </RadioButton>
+                        <RadioButton x:Name="FolderMainSubButton" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="MainSub" ToolTip="{l:T '代表1枚＋サブ3枚'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M1.5,2.5 H10.5 V13.5 H1.5 Z M11.5,2.5 H14.5 V5.5 H11.5 Z M11.5,6.5 H14.5 V9.5 H11.5 Z M11.5,10.5 H14.5 V13.5 H11.5 Z"/>
+                        </RadioButton>
+                        <RadioButton x:Name="FolderFilmButton" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="Film" ToolTip="{l:T '代表1枚＋フィルム帯'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M1.5,1.5 H14.5 V10.5 H1.5 Z M1.5,11.5 H3.5 V14.5 H1.5 Z M5.5,11.5 H7.5 V14.5 H5.5 Z M8.5,11.5 H10.5 V14.5 H8.5 Z M12.5,11.5 H14.5 V14.5 H12.5 Z"/>
+                        </RadioButton>
+                        <RadioButton x:Name="FolderStackButton" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="Stack" ToolTip="{l:T '重ねたカード'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M4.5,1.5 H11.5 M2.5,3.5 H13.5 M1.5,5.5 H14.5 V14.5 H1.5 Z"/>
+                        </RadioButton>
+                        <RadioButton x:Name="FolderGrid4Button" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="Grid4" ToolTip="{l:T '4分割'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M1.5,2.5 H7.5 V7.5 H1.5 Z M8.5,2.5 H14.5 V7.5 H8.5 Z M1.5,8.5 H7.5 V13.5 H1.5 Z M8.5,8.5 H14.5 V13.5 H8.5 Z"/>
+                        </RadioButton>
+                        <RadioButton x:Name="FolderShelfButton" GroupName="FolderKind" Style="{StaticResource SegmentButton}" Height="28"
+                                     Checked="FolderKind_Checked" Tag="Shelf" ToolTip="{l:T '棚（フォルダごとに1行、中のファイルを横に並べる）'}">
+                            <Path Width="16" Height="16" StrokeThickness="1" SnapsToDevicePixels="True"
+                                  Stroke="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"
+                                  Data="M1.5,1.5 H6.5 M1.5,3.5 H5.5 V6.5 H1.5 Z M6.5,3.5 H10.5 V6.5 H6.5 Z M11.5,3.5 H14.5 V6.5 H11.5 Z M1.5,9.5 H6.5 M1.5,11.5 H5.5 V14.5 H1.5 Z M6.5,11.5 H10.5 V14.5 H6.5 Z M11.5,11.5 H14.5 V14.5 H11.5 Z"/>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+                </Border>
+
+                <TextBlock x:Name="FolderSummary" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
+                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+        </Border>
+
+        <!-- ===== 一覧 ===== -->
+        <Grid x:Name="ListArea" Style="{StaticResource ListAreaStyle}" ContextMenu="{StaticResource ViewMenu}">
+            <!-- サムネイル一覧（既定）・フォルダ表示 -->
+            <local:TileListBox x:Name="TileList" BorderThickness="0" Background="Transparent" Padding="12"
+                     FocusVisualStyle="{x:Null}"
+                     IsSynchronizedWithCurrentItem="False" SelectionChanged="List_SelectionChanged"
+                     ItemContainerStyleSelector="{StaticResource TileStyleSelector}"
+                     ItemTemplateSelector="{StaticResource TileTemplateSelector}"
+                     KeyDown="TileList_KeyDown"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Standard">
+                <local:TileListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <local:VirtualizingTilePanel ItemWidth="{DynamicResource TileWidth}"
+                                                     ItemHeight="{DynamicResource TileHeight}"
+                                                     StretchTiles="{DynamicResource TileStretch}"/>
+                    </ItemsPanelTemplate>
+                </local:TileListBox.ItemsPanel>
+            </local:TileListBox>
+            <!-- ドラッグで範囲選択するときの四角 -->
+            <Canvas x:Name="MarqueeLayer" IsHitTestVisible="False" ClipToBounds="True"/>
+
+            <!-- フォルダ表示「棚」：フォルダごとに1行、中の動画を横に並べる -->
+            <ListBox x:Name="ShelfList" Visibility="Collapsed" BorderThickness="0" Background="Transparent"
+                     Padding="4,4,4,12" FocusVisualStyle="{x:Null}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                     VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:ShelfRow}">
+                        <StackPanel Margin="8,10,8,6">
+                            <DockPanel Margin="8,0,8,4">
+                                <Button DockPanel.Dock="Right" Click="ShelfOpen_Click" FontSize="13" ToolTip="{l:T 'このフォルダを開く'}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource CrumbButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CanOpen}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:T '開く'}" VerticalAlignment="Center"/>
+                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE76C;" FontSize="10" Margin="6,1,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;" FontSize="15" Margin="0,1,8,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Medium" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <!-- フォルダのお気に入り（行にマウスを乗せたとき・お気に入りなら常に） -->
+                                    <Button DataContext="{Binding Node}" Click="Fav_Click" Margin="8,0,0,0" Width="26" Height="26">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource FavButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock Text="{Binding MetaText}" FontSize="12" Margin="10,2,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding Videos}" SelectionMode="Extended" BorderThickness="0" Padding="0,0,0,12"
+                                     Background="Transparent" FocusVisualStyle="{x:Null}"
+                                     ItemContainerStyle="{DynamicResource ShelfItemStyle}"
+                                     ItemTemplate="{DynamicResource ShelfItemTemplate}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                     ScrollViewer.CanContentScroll="True"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                                     VirtualizingPanel.VirtualizationMode="Recycling"
+                                     PreviewMouseWheel="ShelfRow_PreviewMouseWheel" SelectionChanged="ShelfRowList_SelectionChanged">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- 詳細リスト -->
+            <ListView x:Name="DetailList" SelectionMode="Extended" BorderThickness="0" Background="Transparent"
+                      IsSynchronizedWithCurrentItem="False" SelectionChanged="List_SelectionChanged"
+                      Visibility="Collapsed" Margin="8,0"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      GridViewColumnHeader.Click="Header_Click">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                        <EventSetter Event="MouseDoubleClick" Handler="Item_DoubleClick"/>
+                        <Setter Property="ContextMenu" Value="{StaticResource ItemMenu}"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="ToolTip" Value="{Binding LocationsText}"/>
+                        <Setter Property="ToolTipService.InitialShowDelay" Value="1200"/>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.View>
+                    <!-- 列は種類（動画・画像・音楽）ごとに並べ替える（ApplyMediaColumns） -->
+                    <GridView x:Name="DetailGrid">
+                        <!-- 曲：再生ボタン／再生中の印 -->
+                        <GridViewColumn x:Name="NowColumn" Header="" Width="44">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Click="PlayTrack_Click" Width="28" Height="28" Cursor="Hand" Focusable="False"
+                                            HorizontalAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="14">
+                                                    <TextBlock x:Name="Icon" Style="{StaticResource IconText}" Text="&#xF5B0;" FontSize="12"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="Hidden"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListViewItem}}" Value="True">
+                                                        <Setter TargetName="Icon" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding IsNowPlaying}" Value="True">
+                                                        <Setter TargetName="Icon" Property="Visibility" Value="Visible"/>
+                                                        <Setter TargetName="Icon" Property="Text" Value="&#xE995;"/>
+                                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="ThumbColumn" Header="" Width="160">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Width="{DynamicResource ListThumbWidth}" Height="{DynamicResource ListThumbHeight}"
+                                            Margin="0,4" CornerRadius="4" Background="{StaticResource ThumbBackground}">
+                                        <Grid Tag="Thumb" Background="Transparent">
+                                            <TextBlock Text="{Binding PlaceholderGlyph}" FontSize="14" Foreground="#55FFFFFF">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Border CornerRadius="4">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="Uniform"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <Border Tag="PreviewSlot" CornerRadius="4" IsHitTestVisible="False"/>
+                                            <local:PlaybackBar Progress="{Binding WatchProgress, Mode=OneWay}" Watched="{Binding IsWatched, Mode=OneWay}"
+                                      InProgress="{Binding IsInProgress, Mode=OneWay}" CornerRadius="4" BarHeight="3"/>
+                                            <Border Style="{StaticResource WatchedBadge}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                    Margin="3" Width="16" Height="16" CornerRadius="8">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="9" Foreground="White"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="FavColumn" Header="★" Width="44">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Click="Fav_Click" Width="28" Height="28" Cursor="Hand" Focusable="False"
+                                            HorizontalAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="Transparent">
+                                                    <TextBlock x:Name="Star" Style="{StaticResource IconText}" Text="&#xE734;"
+                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                        <Setter TargetName="Star" Property="Text" Value="&#xE735;"/>
+                                                        <Setter TargetName="Star" Property="Foreground" Value="#FFF2B01E"/>
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Star" Property="Foreground" Value="#FFF2B01E"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="DelColumn" Header="{l:T '削除候補'}" Width="80">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" Foreground="#FFC42B1C"
+                                               HorizontalAlignment="Center" ToolTip="{l:T '削除候補'}"
+                                               Visibility="{Binding IsDeleteCandidate, Converter={StaticResource BoolToVisibility}}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="TrackColumn" Header="#" Width="44">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding TrackText}" HorizontalAlignment="Right" Margin="0,0,6,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="TitleColumn" Header="{l:T 'タイトル'}" Width="280">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock x:Name="T" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis"/>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsNowPlaying}" Value="True">
+                                            <Setter TargetName="T" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <Setter TargetName="T" Property="FontWeight" Value="Medium"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="ArtistColumn" Header="{l:T 'アーティスト'}" Width="180">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="AlbumColumn" Header="{l:T 'アルバム'}" Width="200">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Album}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="DurationColumn" Header="{l:T '長さ'}" Width="70">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DurationText}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="NameColumn" Header="{l:T '名前'}" Width="400">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="DimColumn" Header="{l:T '大きさ'}" Width="110">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DimensionsText}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="TakenColumn" Header="{l:T '撮影日時'}" Width="140" DisplayMemberBinding="{Binding TakenText}"/>
+                        <GridViewColumn x:Name="CountColumn" Header="{l:T '再生回数'}" Width="80">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding PlayCount}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="DateColumn" Header="{l:T '更新日時'}" Width="140"
+                                        DisplayMemberBinding="{Binding Modified, StringFormat={}{0:yyyy/MM/dd HH:mm}}"/>
+                        <GridViewColumn x:Name="SizeColumn" Header="{l:T 'サイズ'}" Width="90">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding SizeText}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="DupColumn" Header="{l:T '重複'}" Width="56" DisplayMemberBinding="{Binding DuplicateText}"/>
+                        <GridViewColumn x:Name="PlaceColumn" Header="{l:T '場所'}" Width="380" DisplayMemberBinding="{Binding Folder}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+
+            <!-- 何も表示するものがないとき -->
+            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="Collapsed" MaxWidth="560">
+                <TextBlock x:Name="EmptyIcon" Style="{StaticResource IconText}" Text="&#xE714;" FontSize="48"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                <TextBlock x:Name="EmptyTitle" FontSize="20" FontWeight="Medium" Margin="0,16,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <TextBlock x:Name="EmptyText" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <Button x:Name="EmptyButton" Style="{StaticResource AccentButtonStyle}" Click="Folders_Click"
+                        HorizontalAlignment="Center" Margin="0,20,0,0" Padding="16,6">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8F4;" Margin="0,0,8,0"/>
+                        <TextBlock Text="{l:T 'フォルダを追加'}"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== フッター（音楽を再生中はミニプレーヤーを上に出す） ===== -->
+        <StackPanel Grid.Row="3">
+        <Border x:Name="PlayerBar" Visibility="Collapsed" Padding="12,8" Style="{StaticResource PlayerBarStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="260"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <!-- ジャケット（クリックで一覧の中の曲へ） -->
+                <Border Grid.Column="0" Width="48" Height="48" CornerRadius="4" Cursor="Hand"
+                        Background="{StaticResource ThumbBackground}" MouseLeftButtonUp="PlayerJump_Click"
+                        ToolTip="{l:T '一覧でこの曲を表示'}">
+                    <Grid>
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8D6;" FontSize="20" Foreground="#77FFFFFF"/>
+                        <Border CornerRadius="4">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" Cursor="Hand"
+                            MouseLeftButtonUp="PlayerJump_Click" Background="Transparent">
+                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    <TextBlock x:Name="PlayerSubText" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
+                <!-- 操作 -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ShuffleButton" Style="{StaticResource SubtleIconButton}" Click="PlayerShuffle_Click">
+                        <TextBlock x:Name="ShuffleIcon" Style="{StaticResource IconText}" Text="&#xE8B1;"/>
+                    </Button>
+                    <Button Style="{StaticResource SubtleIconButton}" Click="PlayerPrev_Click" ToolTip="{l:T '前の曲（3秒以上再生していたら曲の頭へ）'}">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE892;"/>
+                    </Button>
+                    <Button x:Name="PlayPauseButton" Click="PlayerPlayPause_Click" Width="40" Height="40" Margin="4,0"
+                            Cursor="Hand" Focusable="False" ToolTip="{l:T '再生／一時停止（Space）'}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" CornerRadius="20" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillColorSecondaryBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock x:Name="PlayPauseIcon" Style="{StaticResource IconText}" Text="&#xE769;" FontSize="16"
+                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                    </Button>
+                    <Button Style="{StaticResource SubtleIconButton}" Click="PlayerNext_Click" ToolTip="{l:T '次の曲'}">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE893;"/>
+                    </Button>
+                    <Button x:Name="RepeatButton" Style="{StaticResource SubtleIconButton}" Click="PlayerRepeat_Click">
+                        <TextBlock x:Name="RepeatIcon" Style="{StaticResource IconText}" Text="&#xE8EE;"/>
+                    </Button>
+                </StackPanel>
+                <!-- 再生位置 -->
+                <Grid Grid.Column="3" Margin="16,0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PlayerPosText" Text="0:00" FontSize="12" VerticalAlignment="Center" MinWidth="40"
+                               TextAlignment="Right" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <Slider x:Name="PlayerSeek" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Minimum="0" Maximum="1"
+                            IsMoveToPointEnabled="True" Focusable="False"
+                            Thumb.DragStarted="PlayerSeek_DragStarted" Thumb.DragCompleted="PlayerSeek_DragCompleted"
+                            ValueChanged="PlayerSeek_ValueChanged"/>
+                    <TextBlock x:Name="PlayerDurText" Grid.Column="2" Text="0:00" FontSize="12" VerticalAlignment="Center" MinWidth="40"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                </Grid>
+                <!-- 音量 -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="MuteButton" Style="{StaticResource SubtleIconButton}" Click="PlayerMute_Click" ToolTip="{l:T 'ミュート'}">
+                        <TextBlock x:Name="MuteIcon" Style="{StaticResource IconText}" Text="&#xE767;"/>
+                    </Button>
+                    <Slider x:Name="PlayerVolume" Width="96" Minimum="0" Maximum="1" VerticalAlignment="Center" Focusable="False"
+                            IsMoveToPointEnabled="True" ValueChanged="PlayerVolume_ValueChanged"/>
+                </StackPanel>
+                <Button Grid.Column="5" Style="{StaticResource SubtleIconButton}" Click="PlayerClose_Click" Margin="8,0,0,0"
+                        VerticalAlignment="Center" ToolTip="{l:T '停止して閉じる'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE711;"/>
+                </Button>
+            </Grid>
+        </Border>
+        <Border x:Name="FooterBar" Padding="16,8" Style="{StaticResource FooterBarStyle}">
+            <DockPanel>
+                <TextBlock x:Name="CountText" DockPanel.Dock="Left" FontWeight="Medium" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <ProgressBar x:Name="ScanProgress" DockPanel.Dock="Right" Width="120" VerticalAlignment="Center"
+                             IsIndeterminate="True" Visibility="Collapsed"/>
+                <!-- サムネイルのまとめて作成の進み具合 -->
+                <StackPanel x:Name="ThumbProgressPanel" DockPanel.Dock="Right" Orientation="Horizontal"
+                            Margin="0,0,16,0" Visibility="Collapsed"
+                            ToolTip="{l:T '見えていない動画のサムネイルも先に作っています（… メニューで止められます）'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE91B;" FontSize="12" Margin="0,0,6,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="ThumbProgressText" VerticalAlignment="Center" FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <ProgressBar x:Name="ThumbProgressBar" Width="80" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" Margin="16,0" VerticalAlignment="Center" FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </DockPanel>
+        </Border>
+        </StackPanel>
+    </Grid>
+        </Border>
+
+        <!-- ===== 画像ビューアー（画像タブでダブルクリック。ウィンドウ全体に重ねる） ===== -->
+        <local:ImageViewer x:Name="Viewer" Grid.RowSpan="2" Panel.ZIndex="20"/>
+    </Grid>
+</Window>

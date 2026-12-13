@@ -1,0 +1,147 @@
+﻿<Application x:Class="VideoShelf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:VideoShelf"
+             StartupUri="MainWindow.xaml"
+             ThemeMode="System"
+             DispatcherUnhandledException="OnUnhandledException">
+    <Application.Resources>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI, Yu Gothic UI</FontFamily>
+
+        <!--
+            デザインの約束ごと（全画面共通）
+            ・色：ほぼ中立色。アクセント色は「選択中・再生中・主ボタン・フォーカス」だけ
+            ・文字の太さ：Regular と Medium だけ（太字は使わない）
+            ・余白：4 / 8 / 12 / 16 / 24 の刻み
+            ・角丸：小 4（バッジ）／中 6（ボタン・サムネイル）／大 12（タイル）
+            ・動き：ホバーは 150ms で出て 120ms で消える（ease-out）。拡大・跳ねる動きはしない
+        -->
+        <CubicEase x:Key="EaseOut" EasingMode="EaseOut"/>
+        <!-- テンプレート内の "Hover" という名前の要素を、ふわっと出す／消す -->
+        <Storyboard x:Key="HoverIn">
+            <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1"
+                             Duration="0:0:0.15" EasingFunction="{StaticResource EaseOut}"/>
+        </Storyboard>
+        <Storyboard x:Key="HoverOut">
+            <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0"
+                             Duration="0:0:0.12" EasingFunction="{StaticResource EaseOut}"/>
+        </Storyboard>
+
+        <!-- キーボードで移動したときだけ出るフォーカスの枠（アクセント色 2px、2px 外側） -->
+        <Style x:Key="FocusRing" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-2" CornerRadius="8" BorderThickness="2"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IconText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+
+        <!-- 枠なしの小さなアイコンボタン（タブの ×、＋ など） -->
+        <Style x:Key="SubtleIconButton" TargetType="Button">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Hover" CornerRadius="6" Opacity="0"
+                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Border x:Name="Bd" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource HoverIn}"/></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HoverOut}"/></Trigger.ExitActions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- リボンの操作ボタン（枠なし。文字は本文色。アイコンだけのときは Width=32） -->
+        <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource SubtleIconButton}">
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Style>
+
+        <!-- セグメント（ボタン群）の外枠：一段沈んだ溝 -->
+        <Style x:Key="SegmentGroup" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+        </Style>
+
+        <!-- セグメント内の切替ボタン。選択中は溝から浮いた白い面＋アクセント色のアイコン -->
+        <Style x:Key="SegmentButton" TargetType="ToggleButton">
+            <Setter Property="MinWidth" Value="34"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <!-- 文字色はボタン自身に設定する（中に置いたアイコンにもテーマ切替が確実に伝わるように） -->
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid>
+                            <Border x:Name="Sel" CornerRadius="6" BorderThickness="1" Visibility="Collapsed"
+                                    Background="{DynamicResource ControlSolidFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                            <Border x:Name="Hover" CornerRadius="6" Opacity="0"
+                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Border x:Name="Bd" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource HoverIn}"/></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HoverOut}"/></Trigger.ExitActions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Sel" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
+</Application>

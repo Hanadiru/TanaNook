@@ -1,0 +1,255 @@
+﻿<Window x:Class="VideoShelf.FoldersWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:VideoShelf"
+        Title="{l:T 'タブの設定'}" Width="720" Height="780" MinWidth="560" MinHeight="620"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="TanaNook.ico"
+        FontFamily="{StaticResource UiFont}" FontSize="13">
+    <Grid Margin="24,20,24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="3*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0">
+            <!-- タブ名 -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{l:T 'タブ名'}" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <Grid Width="220" Height="32">
+                    <TextBox x:Name="TabNameBox" VerticalContentAlignment="Center" Padding="8,0"
+                             TextChanged="TabNameBox_TextChanged"/>
+                    <TextBlock x:Name="TabNamePlaceholder" Margin="10,0,0,0" VerticalAlignment="Center"
+                               IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </Grid>
+            </StackPanel>
+            <TextBlock Text="{l:T '一覧化するフォルダ'}" FontSize="20" FontWeight="Medium" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </DockPanel>
+        <StackPanel Grid.Row="1" Margin="0,14,0,16">
+            <!-- このタブで扱うメディア -->
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{l:T 'このタブで扱うもの'}" VerticalAlignment="Center" Margin="0,0,12,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <Border Style="{StaticResource SegmentGroup}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="MediaVideoButton" GroupName="Media" Style="{StaticResource SegmentButton}" Padding="12,0"
+                                     Tag="Video" Checked="Media_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE714;" Margin="0,0,8,0"/>
+                                <TextBlock Text="{l:T '動画'}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="MediaImageButton" GroupName="Media" Style="{StaticResource SegmentButton}" Padding="12,0"
+                                     Tag="Image" Checked="Media_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xEB9F;" Margin="0,0,8,0"/>
+                                <TextBlock Text="{l:T '画像'}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="MediaMusicButton" GroupName="Media" Style="{StaticResource SegmentButton}" Padding="12,0"
+                                     Tag="Music" Checked="Media_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8D6;" Margin="0,0,8,0"/>
+                                <TextBlock Text="{l:T '音楽'}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <TextBlock x:Name="MediaNote" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" LineHeight="20"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                <Run Text="{l:T 'サブフォルダも含めて一覧化します。NAS は '}"/><Run FontWeight="Medium" Text="{l:T '\\\\サーバー名\\共有名\\フォルダ'}"/><Run Text="{l:T ' の形式でも入力できます。'}"/><LineBreak/>
+                <Run Text="{l:T '同じファイルが複数の場所にあるときは、'}"/><Run FontWeight="Medium" Text="{l:T '上にあるフォルダ'}"/><Run Text="{l:T 'で最初に見つかった場所を参照先にします。'}"/>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- 追加 -->
+        <Grid Grid.Row="2" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid Height="32">
+                <TextBox x:Name="PathBox" Padding="34,0,8,0" VerticalContentAlignment="Center"
+                         PreviewKeyDown="PathBox_PreviewKeyDown" TextChanged="PathBox_TextChanged"/>
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;" HorizontalAlignment="Left" Margin="12,0,0,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsHitTestVisible="False"/>
+                <TextBlock x:Name="PathPlaceholder" Text="{l:T 'パスを入力（例: D:\\Videos、\\\\NAS\\share\\movies）'}" Margin="36,0,0,0"
+                           VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+            </Grid>
+            <Button Grid.Column="1" Content="{l:T '追加'}" Click="AddPath_Click" Height="32" Padding="16,0" Margin="8,0,0,0"/>
+            <Button Grid.Column="2" Click="Browse_Click" Height="32" Padding="12,0" Margin="8,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" Margin="0,0,8,0"/>
+                    <TextBlock Text="{l:T '参照...'}"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- 一覧 -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="8" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <Grid>
+                    <ListBox x:Name="RootList" BorderThickness="0" Background="Transparent" Padding="4">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Grid Margin="0,1">
+                                                <Border x:Name="Bd" CornerRadius="4" Background="Transparent" Padding="4,2">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                                        Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                    <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="Num" Text="{Binding Order}" FontSize="12" VerticalAlignment="Center"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource IconText}" Text="{Binding Icon}" Margin="0,0,10,0"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="ListPlaceholder" Text="{l:T 'まだフォルダが登録されていません'}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <Button Click="Up_Click" Width="36" Height="32" Padding="0" Margin="0,0,0,4" ToolTip="{l:T '上へ（優先度を上げる）'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE74A;"/>
+                </Button>
+                <Button Click="Down_Click" Width="36" Height="32" Padding="0" Margin="0,0,0,12" ToolTip="{l:T '下へ'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE74B;"/>
+                </Button>
+                <Button Click="Remove_Click" Width="36" Height="32" Padding="0" ToolTip="{l:T '一覧から外す（ファイルは削除しません）'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 除外するフォルダ -->
+        <StackPanel Grid.Row="4" Margin="0,20,0,10">
+            <TextBlock Text="{l:T '除外するフォルダ'}" FontSize="16" FontWeight="Medium"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" LineHeight="20" FontSize="12"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                <Run Text="{l:T 'ここに入れたフォルダは、中のファイルも含めて一覧に入れません（ファイルは削除しません）。'}"/><LineBreak/>
+                <Run FontWeight="Medium" Text="{l:T 'フルパス'}"/><Run Text="{l:T '（例: D:\\Videos\\作業中）ならそのフォルダだけ、'}"/><Run FontWeight="Medium" Text="{l:T 'フォルダ名だけ'}"/><Run Text="{l:T '（例: @eaDir、#recycle、*_old）なら、どの階層でもその名前のフォルダを除外します。'}"/>
+            </TextBlock>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Height="32">
+                    <TextBox x:Name="ExcludeBox" Padding="34,0,8,0" VerticalContentAlignment="Center"
+                             AutomationProperties.Name="{l:T '除外するフォルダ'}"
+                             PreviewKeyDown="ExcludeBox_PreviewKeyDown" TextChanged="ExcludeBox_TextChanged"/>
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE8D8;" HorizontalAlignment="Left" Margin="12,0,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="ExcludePlaceholder" Text="{l:T 'パスまたはフォルダ名（例: D:\\Videos\\作業中、@eaDir）'}" Margin="36,0,0,0"
+                               VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </Grid>
+                <Button x:Name="AddExcludeButton" Grid.Column="1" Content="{l:T '除外に追加'}" Click="AddExclude_Click" Height="32" Padding="16,0" Margin="8,0,0,0"/>
+                <Button x:Name="BrowseExcludeButton" Grid.Column="2" Click="BrowseExclude_Click" Height="32" Padding="12,0" Margin="8,0,0,0"
+                        AutomationProperties.Name="{l:T '除外するフォルダを参照'}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" Margin="0,0,8,0"/>
+                        <TextBlock Text="{l:T '参照...'}"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <Grid Grid.Row="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="8" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <Grid>
+                    <ListBox x:Name="ExcludeList" BorderThickness="0" Background="Transparent" Padding="4"
+                             AutomationProperties.Name="{l:T '除外するフォルダの一覧'}"
+                             ItemContainerStyle="{Binding ItemContainerStyle, ElementName=RootList}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="10,4,2,4">
+                                    <TextBlock Style="{StaticResource IconText}" Text="{Binding Icon}" Margin="0,0,10,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Note}" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="ExcludePlaceholderList" Text="{l:T '除外するフォルダはありません'}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <Button Click="RemoveExclude_Click" Width="36" Height="32" Padding="0" ToolTip="{l:T '除外をやめる'}"
+                        AutomationProperties.Name="{l:T '除外をやめる'}">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="{l:T '保存してスキャン'}" Style="{StaticResource AccentButtonStyle}" IsDefault="True"
+                    MinWidth="140" Height="32" Click="Ok_Click" Margin="0,0,8,0"/>
+            <Button Content="{l:T 'キャンセル'}" IsCancel="True" MinWidth="100" Height="32"/>
+        </StackPanel>
+    </Grid>
+</Window>

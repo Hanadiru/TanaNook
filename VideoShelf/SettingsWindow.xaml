@@ -1,0 +1,435 @@
+﻿<Window x:Class="VideoShelf.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:VideoShelf"
+        Title="{l:T '設定（プロパティ）'}" Width="880" Height="680" MinWidth="640" MinHeight="360" ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="TanaNook.ico"
+        FontFamily="{StaticResource UiFont}" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左のメニュー -->
+        <DockPanel Margin="12,20,4,0">
+            <TextBlock DockPanel.Dock="Top" Text="{l:T '設定（プロパティ）'}" FontSize="14" FontWeight="Medium" Margin="12,6,0,14"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0" SelectionChanged="Nav_SelectionChanged"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T '設定の項目'}">
+                <ListBoxItem Tag="General" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE713;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '全般'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="List" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE8A9;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '一覧とサムネイル'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Preview" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7B3;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'プレビュー'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Media" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE714;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T '動画・画像'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Backup" Padding="10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE81C;" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'バックアップ'}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ListBoxItem>
+            </ListBox>
+        </DockPanel>
+
+        <!-- 右の内容（入りきらないときはスクロール） -->
+        <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Padding="12,20,24,8" Focusable="False">
+            <Grid>
+                <StackPanel x:Name="PageGeneral" Visibility="Collapsed">
+                    <TextBlock Text="{l:T '全般'}" Style="{StaticResource PageTitle}"/>
+                    <!-- 言語 -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="言語 / Language" Style="{StaticResource CardTitle}"/>
+                                    <ComboBox x:Name="LanguageCombo" Width="260" HorizontalAlignment="Left" AutomationProperties.Name="言語 / Language">
+                                        <ComboBoxItem Tag="auto" Content="{l:T '自動（Windows の表示言語に合わせる）'}"/>
+                                        <ComboBoxItem Tag="ja" Content="日本語"/>
+                                        <ComboBoxItem Tag="en" Content="English"/>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T '変更はアプリを再起動すると反映されます。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                    <!-- 描画 -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T '描画'}" Style="{StaticResource CardTitle}"/>
+                                    <CheckBox x:Name="GpuBox" Content="{l:T 'GPU で画面を描画する（次の起動から）'}"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                               Text="{l:T 'スクロールが滑らかになる場合があります。起動時に画面が真っ白になるときはオフにしてください。オフにできない場合は「TanaNook.exe --software」で起動します。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                    <!-- ファイル情報のポップアップ -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T 'ファイル情報のポップアップ'}" Style="{StaticResource CardTitle}"/>
+                                    <CheckBox x:Name="ItemToolTipBox" Content="{l:T 'カーソルを乗せたときにファイル情報を表示する'}"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T 'ファイル名や場所などを表示します。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ffmpeg -->
+                            <Border x:Name="FfmpegCard" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="ffmpeg" Style="{StaticResource CardTitle}"/>
+                                    <DockPanel>
+                                        <TextBlock x:Name="FfmpegIcon" Style="{StaticResource IconText}" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top"/>
+                                        <TextBlock x:Name="FfmpegStatus" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T 'Windows で再生できない形式（FLV・WebM など）の再生・プレビュー・サムネイル作成に使います。無くてもほかの機能は使えます。'}"/>
+                                    <TextBlock Text="{l:T 'ffmpeg.exe の場所'}" Margin="0,14,0,6"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="FfmpegPathBox" Height="32" VerticalContentAlignment="Center" Padding="8,0"
+                                                 AutomationProperties.Name="{l:T 'ffmpeg.exe の場所'}" TextChanged="FfmpegPath_TextChanged"/>
+                                        <Button Grid.Column="1" Content="{l:T '参照...'}" Click="BrowseFfmpeg_Click" Height="32" Padding="12,0" Margin="8,0,0,0"/>
+                                        <Button Grid.Column="2" Click="RefreshFfmpeg_Click" Height="32" Padding="12,0" Margin="4,0,0,0"
+                                                ToolTip="{l:T 'インストールした後に押すと、再起動しなくても見つけられます'}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE72C;" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{l:T '探し直す'}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T '空欄にすると、PATH やよくあるインストール先から自動で探します。'}"/>
+                                    <TextBlock Text="{l:T '入手方法'}" Margin="0,14,0,6"/>
+                                    <WrapPanel>
+                                        <Button Click="FfmpegDownload_Click" Height="32" Padding="12,0" Margin="0,0,8,6"
+                                                ToolTip="https://ffmpeg.org/download.html">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE774;" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{l:T '公式サイトを開く'}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Click="FfmpegCopyWinget_Click" Height="32" Padding="12,0" Margin="0,0,0,6"
+                                                ToolTip="{l:T 'コマンドをコピーして、ターミナル（PowerShell）に貼り付けて実行します'}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="FfmpegWingetText" FontFamily="Consolas" Text="winget install --id Gyan.FFmpeg -e"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="FfmpegHowTo" Style="{StaticResource Note}" Margin="0,2,0,0"
+                                               Text="{l:T 'winget のコマンドを使うと、自動で見つかる場所にインストールされます。公式サイトから zip をダウンロードした場合は、展開した bin フォルダの ffmpeg.exe を「参照...」で選んでください。'}"/>
+                                </StackPanel>
+                            </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageList" Visibility="Collapsed">
+                    <TextBlock Text="{l:T '一覧とサムネイル'}" Style="{StaticResource PageTitle}"/>
+                    <!-- フォルダ表示 -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T 'フォルダ表示「重ねたカード」'}" Style="{StaticResource CardTitle}"/>
+                                    <DockPanel>
+                                        <TextBlock Text="{l:T '手前のカードの大きさ'}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                        <TextBlock x:Name="StackValue" DockPanel.Dock="Right" Width="48" TextAlignment="Right"
+                                                   VerticalAlignment="Center" FontWeight="Medium"/>
+                                        <Slider x:Name="StackSlider" Minimum="50" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True"
+                                                TickPlacement="BottomRight" VerticalAlignment="Center" ValueChanged="StackSlider_ValueChanged"/>
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T '大きくすると手前のカードが、小さくすると後ろのカードが見やすくなります。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                    <!-- サムネイル -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T 'サムネイル'}" Style="{StaticResource CardTitle}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:T 'メモリ使用量の上限'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="MemoryCombo" Width="120" Height="32">
+                                            <ComboBoxItem Content="128 MB" Tag="128"/>
+                                            <ComboBoxItem Content="256 MB" Tag="256"/>
+                                            <ComboBoxItem Content="512 MB" Tag="512"/>
+                                            <ComboBoxItem Content="1024 MB" Tag="1024"/>
+                                            <ComboBoxItem Content="2048 MB" Tag="2048"/>
+                                            <ComboBoxItem Content="{l:T '無制限'}" Tag="0"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,12"
+                                               Text="{l:T '上限を超えると、しばらく表示していないサムネイルをメモリから解放します。ディスク上のキャッシュは削除されません。'}"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Click="CleanThumbs_Click" Height="32" Padding="12,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xEA99;" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{l:T '使われていないサムネイルを削除...'}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock x:Name="DiskText" VerticalAlignment="Center" Text="{l:T 'キャッシュの大きさを調べています...'}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                </StackPanel>
+                <StackPanel x:Name="PagePreview" Visibility="Collapsed">
+                    <TextBlock Text="{l:T 'プレビュー'}" Style="{StaticResource PageTitle}"/>
+                    <!-- プレビュー -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T '動画'}" Style="{StaticResource CardTitle}"/>
+                                    <CheckBox x:Name="HoverPreviewBox" Content="{l:T 'カーソルを乗せたときに動画をプレビューする'}"
+                                              Checked="HoverPreview_Changed" Unchecked="HoverPreview_Changed"/>
+                                    <CheckBox x:Name="HoverSoundBox" Margin="28,8,0,0"
+                                              Content="{l:T '音を出す'}"/>
+                                    <StackPanel x:Name="HoverSpeedPanel" Orientation="Horizontal" Margin="0,10,0,0">
+                                        <TextBlock Text="{l:T '再生速度'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="HoverSpeedCombo" Width="120" Height="32">
+                                            <ComboBoxItem Content="{l:T '0.5 倍'}" Tag="0.5"/>
+                                            <ComboBoxItem Content="{l:T '等速（1 倍）'}" Tag="1"/>
+                                            <ComboBoxItem Content="{l:T '1.5 倍'}" Tag="1.5"/>
+                                            <ComboBoxItem Content="{l:T '2 倍'}" Tag="2"/>
+                                            <ComboBoxItem Content="{l:T '3 倍'}" Tag="3"/>
+                                            <ComboBoxItem Content="{l:T '4 倍'}" Tag="4"/>
+                                        </ComboBox>
+                                        <TextBlock Text="{l:T '開始位置'}" VerticalAlignment="Center" Margin="24,0,12,0"/>
+                                        <ComboBox x:Name="HoverStartCombo" Width="150" Height="32">
+                                            <ComboBoxItem Content="{l:T '先頭から'}" Tag="0"/>
+                                            <ComboBoxItem Content="{l:T '1 割（10%）'}" Tag="0.1"/>
+                                            <ComboBoxItem Content="{l:T '2 割（20%）'}" Tag="0.2"/>
+                                            <ComboBoxItem Content="{l:T '3 割（30%）'}" Tag="0.3"/>
+                                            <ComboBoxItem Content="{l:T '半分（50%）'}" Tag="0.5"/>
+                                            <ComboBoxItem Content="{l:T '7 割（70%）'}" Tag="0.7"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T 'サムネイルの上で動画を繰り返し再生します。再生回数には数えません。'}"/>
+                                    <StackPanel x:Name="PreviewCachePanel" Orientation="Horizontal" Margin="0,14,0,0">
+                                        <TextBlock Text="{l:T 'プレビューのキャッシュ'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="PreviewCacheCombo" Width="200" Height="32">
+                                            <ComboBoxItem Content="{l:T 'キャッシュしない'}" Tag="0"/>
+                                            <ComboBoxItem Content="{l:T '100 MB まで'}" Tag="100"/>
+                                            <ComboBoxItem Content="{l:T '250 MB まで'}" Tag="250"/>
+                                            <ComboBoxItem Content="{l:T '500 MB まで（既定）'}" Tag="500"/>
+                                            <ComboBoxItem Content="{l:T '1 GB まで'}" Tag="1024"/>
+                                            <ComboBoxItem Content="{l:T '2 GB まで'}" Tag="2048"/>
+                                            <ComboBoxItem Content="{l:T '5 GB まで'}" Tag="5120"/>
+                                        </ComboBox>
+                                        <Button Click="ClearPreviewCache_Click" Height="32" Padding="12,0" Margin="8,0,0,0"
+                                                ToolTip="{l:T 'プレビューのキャッシュを削除'}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{l:T '今すぐ削除'}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock x:Name="PreviewCacheText" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0"
+                                               Text="{l:T 'Windows で再生できない形式（FLV・WebM など）は、ffmpeg で短い映像を作って再生します。キャッシュしておくと、次回からすぐに再生できます。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 音楽 -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T '音楽'}" Style="{StaticResource CardTitle}"/>
+                                    <CheckBox x:Name="MusicPreviewBox"
+                                              Content="{l:T 'カーソルを乗せたときに曲を試聴する'}"
+                                              Checked="MusicPreview_Changed" Unchecked="MusicPreview_Changed"/>
+                                    <StackPanel x:Name="MusicStartPanel" Orientation="Horizontal" Margin="28,8,0,0">
+                                        <TextBlock Text="{l:T '開始位置'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="MusicStartCombo" Width="190" Height="32">
+                                            <ComboBoxItem Content="{l:T '先頭から'}" Tag="0"/>
+                                            <ComboBoxItem Content="{l:T '2 割（20%）'}" Tag="0.2"/>
+                                            <ComboBoxItem Content="{l:T '3 割（30%・既定）'}" Tag="0.3"/>
+                                            <ComboBoxItem Content="{l:T '4 割（40%）'}" Tag="0.4"/>
+                                            <ComboBoxItem Content="{l:T '半分（50%）'}" Tag="0.5"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="28,6,0,0"
+                                               Text="{l:T '曲の一部を再生します。再生回数には数えません。'}"/>
+                                    <CheckBox x:Name="PausesMusicBox" Margin="0,18,0,0"
+                                              Content="{l:T '音楽の再生中も試聴する'}"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="28,6,0,0"
+                                               Text="{l:T '再生中の音楽を一時停止し、試聴が終わると再開します。オフにすると、音楽の再生中は試聴せず、動画のプレビューは消音になります。'}"/>
+                                </StackPanel>
+                            </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageMedia" Visibility="Collapsed">
+                    <TextBlock Text="{l:T '動画・画像'}" Style="{StaticResource PageTitle}"/>
+                    <!-- 動画の再生 -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T '動画の再生'}" Style="{StaticResource CardTitle}"/>
+                                    <CheckBox x:Name="InternalPlayerBox" Content="{l:T 'アプリ内のプレーヤーで再生する'}"
+                                              Checked="InternalPlayer_Changed" Unchecked="InternalPlayer_Changed"/>
+                                    <CheckBox x:Name="VideoResumeBox" Margin="28,8,0,0" Content="{l:T '前回の続きから再生する'}"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="28,6,0,0"
+                                               Text="{l:T '再生位置を記憶し、サムネイルに進み具合を表示します。オフにすると、既定のアプリで開きます。'}"/>
+                                </StackPanel>
+                            </Border>
+
+                    <!-- 画像ビューアー -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="{l:T '画像ビューアー'}" Style="{StaticResource CardTitle}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:T 'スライドショーの表示時間'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="SlideCombo" Width="120" Height="32">
+                                            <ComboBoxItem Content="{l:T '2 秒'}" Tag="2"/>
+                                            <ComboBoxItem Content="{l:T '3 秒'}" Tag="3"/>
+                                            <ComboBoxItem Content="{l:T '4 秒'}" Tag="4"/>
+                                            <ComboBoxItem Content="{l:T '6 秒'}" Tag="6"/>
+                                            <ComboBoxItem Content="{l:T '10 秒'}" Tag="10"/>
+                                            <ComboBoxItem Content="{l:T '20 秒'}" Tag="20"/>
+                                        </ComboBox>
+                                        <TextBlock Text="{l:T 'フェード'}" VerticalAlignment="Center" Margin="20,0,12,0"/>
+                                        <ComboBox x:Name="SlideFadeCombo" Width="160" Height="32">
+                                            <ComboBoxItem Content="{l:T 'なし'}" Tag="0"/>
+                                            <ComboBoxItem Content="{l:T '0.5 秒'}" Tag="0.5"/>
+                                            <ComboBoxItem Content="{l:T '1 秒'}" Tag="1"/>
+                                            <ComboBoxItem Content="{l:T '1.5 秒'}" Tag="1.5"/>
+                                            <ComboBoxItem Content="{l:T '2 秒'}" Tag="2"/>
+                                            <ComboBoxItem Content="{l:T '3 秒'}" Tag="3"/>
+                                            <ComboBoxItem Content="{l:T '4 秒'}" Tag="4"/>
+                                            <ComboBoxItem Content="{l:T '5 秒'}" Tag="5"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T '1枚あたりの表示時間と、次の画像へ切り替わるときのフェードの長さです。'}"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T 'ダブルクリックで開きます。← → で前後、ホイールで拡大、Space でスライドショー、Esc で閉じます。'}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                                        <TextBlock Text="{l:T '似ている写真の判定'}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="SimilarCombo" Width="260" Height="32">
+                                            <ComboBoxItem Content="{l:T '厳しめ（ほぼ同じ写真だけ）'}" Tag="0"/>
+                                            <ComboBoxItem Content="{l:T 'ふつう（連写・同じ構図。既定）'}" Tag="1"/>
+                                            <ComboBoxItem Content="{l:T 'ゆるめ（少し動いたものも）'}" Tag="2"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                                               Text="{l:T '「似ている写真」でまとめるときの基準です。ゆるめにするとまとまる写真が増えますが、違う写真が混ざることがあります。'}"/>
+                                </StackPanel>
+                            </Border>
+                </StackPanel>
+                <StackPanel x:Name="PageBackup" Visibility="Collapsed">
+                    <TextBlock Text="{l:T 'バックアップ'}" Style="{StaticResource PageTitle}"/>
+                    <!-- バックアップの保存先 -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'バックアップの保存先'}" Style="{StaticResource CardTitle}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ExportDirBox" Height="32" VerticalContentAlignment="Center" Padding="8,0"
+                                         AutomationProperties.Name="{l:T 'バックアップの保存先'}" TextChanged="ExportDir_TextChanged"/>
+                                <Button Grid.Column="1" Content="{l:T '参照...'}" Click="BrowseExport_Click" Height="32" Padding="12,0" Margin="8,0,0,0"/>
+                                <Button Grid.Column="2" Click="OpenExport_Click" Width="36" Height="32" Padding="0" Margin="4,0,0,0"
+                                        ToolTip="{l:T '保存先をエクスプローラーで開く'}" AutomationProperties.Name="{l:T '保存先をエクスプローラーで開く'}">
+                                    <TextBlock Style="{StaticResource IconText}" Text="&#xE838;"/>
+                                </Button>
+                            </Grid>
+                            <DockPanel Margin="0,8,0,0">
+                                <Button x:Name="DefaultExportButton" DockPanel.Dock="Right" Click="DefaultExport_Click" Height="32" Padding="12,0" Margin="12,0,0,0"
+                                        VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource IconText}" Text="&#xE777;" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{l:T '既定に戻す'}"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock x:Name="DefaultExportText" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                                       Text="{l:T '手動・自動のバックアップの保存先です。変更しても、既存のバックアップは移動されません。'}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 終了時の自動バックアップ -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T '終了時の自動バックアップ'}" Style="{StaticResource CardTitle}"/>
+                            <CheckBox x:Name="AutoExportBox" Content="{l:T '終了時にバックアップする'}"
+                                      Checked="AutoExport_Changed" Unchecked="AutoExport_Changed"/>
+                            <Grid x:Name="ExportPanel" Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T '保存する数'}" VerticalAlignment="Top" Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap">
+                                    <Run Text="{l:T '直近 7 日分'}" FontWeight="Medium"/>
+                                    <Run Text="{l:T '（1日1ファイル。古いものから自動で削除）'}"
+                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </TextBlock>
+                            </Grid>
+                            <TextBlock x:Name="ExportNote" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Grid.ColumnSpan="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Padding="24,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="OK" Style="{StaticResource AccentButtonStyle}" IsDefault="True"
+                        MinWidth="100" Height="32" Click="Ok_Click" Margin="0,0,8,0"/>
+                <Button Content="{l:T 'キャンセル'}" IsCancel="True" MinWidth="100" Height="32"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

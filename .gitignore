@@ -1,0 +1,12 @@
+# ビルドで作られるもの
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# ポータブルモードのデータ（個人のデータ）
+TanaNookData/
+
+# リリース用の zip
+*.zip
