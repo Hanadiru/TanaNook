@@ -34,8 +34,9 @@ public sealed class ThumbnailService
     public static ThumbnailService Instance => _instance ??= new ThumbnailService(Application.Current.Dispatcher);
 
     readonly Dispatcher _ui;
-    readonly WorkStack<VideoItem> _loadQueue = new();
-    readonly WorkStack<VideoItem> _generateQueue = new();
+    // 依頼番号つき。取り消された（番号が変わった）依頼は読み込まない
+    readonly WorkStack<(VideoItem Item, int Ticket)> _loadQueue = new();
+    readonly WorkStack<(VideoItem Item, int Ticket)> _generateQueue = new();
     readonly LinkedList<VideoItem> _lru = new();
     readonly Dictionary<VideoItem, LinkedListNode<VideoItem>> _lruNodes = new();
 
@@ -148,7 +149,7 @@ public sealed class ThumbnailService
     }
 
     /// <summary>UI スレッドから呼ばれる。</summary>
-    public void Request(VideoItem item) => _loadQueue.Push(item);
+    public void Request(VideoItem item) => _loadQueue.Push((item, item.ThumbTicket));
 
     /// <summary>表示サイズが変わったとき（UI スレッド）。メモリ上の画像を捨てて新しい解像度で読み直す。</summary>
     public void SetDecodeWidth(int pixels)
@@ -319,7 +320,8 @@ public sealed class ThumbnailService
     {
         while (true)
         {
-            var item = _loadQueue.Pop();
+            var (item, ticket) = _loadQueue.Pop();
+            if (item.ThumbTicket != ticket) continue; // 画面から外れて取り消された
             try
             {
                 var file = CachePath(item.Key);
@@ -329,7 +331,7 @@ public sealed class ThumbnailService
                     if (img != null) { Deliver(item, img); continue; }
                 }
                 if (FailedBefore(file, item.Path)) continue; // 以前生成に失敗したもの
-                _generateQueue.Push(item);
+                _generateQueue.Push((item, ticket));
             }
             catch { }
         }
@@ -340,11 +342,11 @@ public sealed class ThumbnailService
         while (true)
         {
             // 画面に見えている分が最優先。なければ先読みを1つ
-            if (_generateQueue.TryPop(out var item))
+            if (_generateQueue.TryPop(out var request))
             {
-                MakeThumbnail(item, show: true);
+                if (request.Item.ThumbTicket == request.Ticket) MakeThumbnail(request.Item, show: true);
             }
-            else if (TryTakePrefetch(out item, out int version))
+            else if (TryTakePrefetch(out var item, out int version))
             {
                 MakeThumbnail(item, show: false);
                 PrefetchCompleted(version);
@@ -407,9 +409,31 @@ public sealed class ThumbnailService
             foreach (var target in deliverTo) Deliver(target, img);
     }
 
+    // 画面に渡すのを待っているサムネイル（lock）。1枚ずつ渡すと1枚ごとに画面の並べ直しが起きるので、まとめて渡す
+    readonly List<(VideoItem Item, BitmapSource Image)> _toDeliver = [];
+    bool _deliverPosted;
+
     void Deliver(VideoItem item, BitmapSource img)
     {
-        _ui.BeginInvoke(DispatcherPriority.Background, () =>
+        lock (_toDeliver)
+        {
+            _toDeliver.Add((item, img));
+            if (_deliverPosted) return;
+            _deliverPosted = true;
+        }
+        _ui.BeginInvoke(DispatcherPriority.Background, DeliverPending);
+    }
+
+    void DeliverPending()
+    {
+        (VideoItem Item, BitmapSource Image)[] batch;
+        lock (_toDeliver)
+        {
+            batch = [.. _toDeliver];
+            _toDeliver.Clear();
+            _deliverPosted = false;
+        }
+        foreach (var (item, img) in batch)
         {
             item.SetThumbnail(img);
             if (_lruNodes.TryGetValue(item, out var node)) _lru.Remove(node);
@@ -419,8 +443,8 @@ public sealed class ThumbnailService
             if (_lruBytes.TryGetValue(item, out var old)) _memoryUsed -= old;
             _lruBytes[item] = bytes;
             _memoryUsed += bytes;
-            Trim();
-        });
+        }
+        Trim();
     }
 
     static BitmapSource? Decode(string file)

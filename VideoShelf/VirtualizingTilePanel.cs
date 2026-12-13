@@ -9,6 +9,8 @@ namespace VideoShelf;
 /// <summary>
 /// 同じ大きさのタイルを折り返して並べる、仮想化対応のパネル。
 /// 画面に見えている行（＋前後1行）のタイルだけを生成するので、数万件でも軽い。
+/// VirtualizingPanel.VirtualizationMode="Recycling" なら、見えなくなったタイルを捨てずに次に見えるファイルに使い回す
+/// （タイルを一から作るのは重く、ファイルが多い一覧でスクロールバーを動かすと画面が遅れてついてくるため）。
 /// 余った横幅は列の間に均等に配分する。
 /// </summary>
 public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
@@ -66,6 +68,18 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
 
     int ItemCount => ItemsControl.GetItemsOwner(this)?.Items.Count ?? 0;
 
+    /// <summary>使い回し待ちのタイル（並びに入れたまま隠しておく。外して入れ直すと重いため）。</summary>
+    readonly HashSet<UIElement> _pool = [];
+
+    ItemsControl? Owner => ItemsControl.GetItemsOwner(this);
+
+    bool Recycling => Owner is { } owner && GetVirtualizationMode(owner) == VirtualizationMode.Recycling
+                      && ItemContainerGenerator is IRecyclingItemContainerGenerator;
+
+    /// <summary>タイルが表しているファイルの番号（使い回し待ち・外れたものは -1）。</summary>
+    int IndexOf(UIElement child) =>
+        _pool.Contains(child) ? -1 : Owner?.ItemContainerGenerator.IndexFromContainer(child) ?? -1;
+
     protected override Size MeasureOverride(Size availableSize)
     {
         double width = double.IsInfinity(availableSize.Width) ? ItemWidth : availableSize.Width;
@@ -87,9 +101,13 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
         double top = TopInset;
         UpdateScrollInfo(new Size(width, height), new Size(width, top + rows * _tileH));
 
-        // 見えている範囲（前後1行の余裕）
-        int firstRow = Math.Max(0, (int)Math.Floor((_offset.Y - top) / _tileH) - 1);
-        int lastRow = (int)Math.Floor((_offset.Y - top + _viewport.Height) / _tileH) + 1;
+        // 見えている範囲。少しずつスクロールしているときは前後1行も用意しておく（出てくるときに一瞬空かないように）。
+        // 画面1枚分以上一気に動いたとき（スクロールバーを大きく動かしたとき）は、見えている分だけ作る
+        bool jumped = Math.Abs(_offset.Y - _lastMeasuredOffset) >= _viewport.Height;
+        _lastMeasuredOffset = _offset.Y;
+        int extra = jumped ? 0 : 1;
+        int firstRow = Math.Max(0, (int)Math.Floor((_offset.Y - top) / _tileH) - extra);
+        int lastRow = (int)Math.Floor((_offset.Y - top + _viewport.Height) / _tileH) + extra;
         int first = Math.Min(count, firstRow * _columns);
         int last = Math.Min(count - 1, (lastRow + 1) * _columns - 1);
 
@@ -97,45 +115,50 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
         _ = InternalChildren;
         var generator = ItemContainerGenerator;
 
+        // 先に、見えなくなったタイルを使い回しに回す（このあと作るタイルに使える）
+        CleanUpItems(first, last);
+
         if (count > 0 && first <= last)
         {
             var startPos = generator.GeneratorPositionFromIndex(first);
-            int childIndex = startPos.Offset == 0 ? startPos.Index : startPos.Index + 1;
-
             using (generator.StartAt(startPos, GeneratorDirection.Forward, allowStartAtRealizedItem: true))
             {
-                for (int i = first; i <= last; i++, childIndex++)
+                for (int i = first; i <= last; i++)
                 {
                     var child = (UIElement)generator.GenerateNext(out bool isNew);
-                    if (isNew)
+                    if (_pool.Remove(child))
                     {
-                        if (childIndex >= InternalChildren.Count) AddInternalChild(child);
-                        else InsertInternalChild(childIndex, child);
+                        // 使い回し：隠していたものを出して、このファイル用に整える
+                        child.Visibility = Visibility.Visible;
+                        generator.PrepareItemContainer(child);
+                    }
+                    else if (isNew || VisualTreeHelper.GetParent(child) != this)
+                    {
+                        if (VisualTreeHelper.GetParent(child) != this) AddInternalChild(child);
                         generator.PrepareItemContainer(child);
                     }
                     child.Measure(new Size(_tileW, _tileH));
                 }
             }
         }
-
-        CleanUpItems(first, last);
         return new Size(width, height);
     }
 
+    double _lastMeasuredOffset = double.NaN;
+
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var generator = ItemContainerGenerator;
         double cellWidth = finalSize.Width / _columns;            // 余白を列間に配分
         double inset = Math.Max(0, (cellWidth - _tileW) / 2);
         double top = TopInset;
 
-        for (int i = 0; i < InternalChildren.Count; i++)
+        foreach (UIElement child in InternalChildren)
         {
-            int index = generator.IndexFromGeneratorPosition(new GeneratorPosition(i, 0));
-            if (index < 0) continue;
+            int index = IndexOf(child);
+            if (index < 0) { child.Arrange(new Rect(0, 0, 0, 0)); continue; } // 使い回し待ち（隠してある）
             int row = index / _columns;
             int col = index % _columns;
-            InternalChildren[i].Arrange(new Rect(
+            child.Arrange(new Rect(
                 col * cellWidth + inset,
                 top + row * _tileH - _offset.Y,
                 _tileW, _tileH));
@@ -146,16 +169,40 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
     void CleanUpItems(int first, int last)
     {
         var generator = ItemContainerGenerator;
+        bool recycle = Recycling;
         for (int i = InternalChildren.Count - 1; i >= 0; i--)
         {
-            var pos = new GeneratorPosition(i, 0);
-            int index = generator.IndexFromGeneratorPosition(pos);
-            if (index < first || index > last)
+            var child = InternalChildren[i];
+            if (_pool.Contains(child)) continue;
+            int index = Owner?.ItemContainerGenerator.IndexFromContainer(child) ?? -1;
+            if (index >= first && index <= last) continue;
+            if (index < 0)
+            {
+                // ファイルの一覧が変わって、どのファイルのものでもなくなったタイル
+                RemoveInternalChildRange(i, 1);
+                continue;
+            }
+            // 読み込み前に画面から外れたサムネイルは読まない（通り過ぎただけのタイルの分）
+            ((child as FrameworkElement)?.DataContext as VideoItem)?.CancelThumbnailRequest();
+            var pos = generator.GeneratorPositionFromIndex(index);
+            if (recycle)
+            {
+                ((IRecyclingItemContainerGenerator)generator).Recycle(pos, 1);
+                child.Visibility = Visibility.Collapsed;
+                _pool.Add(child);
+            }
+            else
             {
                 generator.Remove(pos, 1);
                 RemoveInternalChildRange(i, 1);
             }
         }
+    }
+
+    protected override void OnClearChildren()
+    {
+        base.OnClearChildren();
+        _pool.Clear();
     }
 
     protected override void OnItemsChanged(object sender, ItemsChangedEventArgs args)
@@ -165,9 +212,19 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
             case NotifyCollectionChangedAction.Remove:
             case NotifyCollectionChangedAction.Replace:
             case NotifyCollectionChangedAction.Move:
-                RemoveInternalChildRange(args.Position.Index, args.ItemUICount);
+                // 並びの中の位置とファイルの番号は対応していない（使い回し待ちを並びに残している）ので、
+                // どのファイルのものでもなくなったタイルを探して外す
+                for (int i = InternalChildren.Count - 1; i >= 0; i--)
+                {
+                    var child = InternalChildren[i];
+                    if (!_pool.Contains(child) && Owner?.ItemContainerGenerator.IndexFromContainer(child) < 0) RemoveInternalChildRange(i, 1);
+                }
                 break;
             case NotifyCollectionChangedAction.Reset:
+                // 使い回し待ちは手放す（一覧が作り直されたので、溜めておくと増える一方になる）
+                for (int i = InternalChildren.Count - 1; i >= 0; i--)
+                    if (_pool.Contains(InternalChildren[i])) RemoveInternalChildRange(i, 1);
+                _pool.Clear();
                 // 並び替え・絞り込み後は先頭へ
                 _offset.Y = 0;
                 ScrollOwner?.InvalidateScrollInfo();
@@ -278,12 +335,8 @@ public sealed class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
         while (d != null && VisualTreeHelper.GetParent(d) != this) d = VisualTreeHelper.GetParent(d);
         if (d is UIElement child)
         {
-            int i = InternalChildren.IndexOf(child);
-            if (i >= 0)
-            {
-                int index = ItemContainerGenerator.IndexFromGeneratorPosition(new GeneratorPosition(i, 0));
-                if (index >= 0) ScrollRowIntoView(index / Math.Max(1, _columns));
-            }
+            int index = IndexOf(child);
+            if (index >= 0) ScrollRowIntoView(index / Math.Max(1, _columns));
         }
         return rectangle;
     }

@@ -698,6 +698,10 @@ public sealed class VideoItem : INotifyPropertyChanged
     // ---- サムネイル（表示されたときに遅延読み込み） ----
     ImageSource? _thumbnail;
     bool _thumbRequested;
+    int _thumbTicket; // 読み込みの依頼番号。取り消すと変わり、古い依頼は読み込まずに飛ばされる
+
+    /// <summary>今の読み込みの依頼番号（ThumbnailService が、依頼がまだ有効かを見る）。</summary>
+    internal int ThumbTicket => Volatile.Read(ref _thumbTicket);
 
     public ImageSource? Thumbnail
     {
@@ -710,6 +714,18 @@ public sealed class VideoItem : INotifyPropertyChanged
             }
             return _thumbnail;
         }
+    }
+
+    /// <summary>
+    /// まだ読み込んでいないサムネイルの依頼を取り消す（UI スレッド。一覧でタイルが画面から外れたとき）。
+    /// ファイルが多い一覧でスクロールバーを大きく動かすと、通り過ぎただけのタイルの分まで読み込んで画面に渡し、
+    /// スクロールが重くなるため。また表示されたら頼み直す。
+    /// </summary>
+    internal void CancelThumbnailRequest()
+    {
+        if (_thumbnail != null || !_thumbRequested) return;
+        _thumbRequested = false;
+        Interlocked.Increment(ref _thumbTicket);
     }
 
     internal void SetThumbnail(ImageSource image)

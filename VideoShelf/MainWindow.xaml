@@ -1390,7 +1390,7 @@
                      ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True"
-                     VirtualizingPanel.VirtualizationMode="Standard">
+                     VirtualizingPanel.VirtualizationMode="Recycling">
                 <local:TileListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <local:VirtualizingTilePanel ItemWidth="{DynamicResource TileWidth}"

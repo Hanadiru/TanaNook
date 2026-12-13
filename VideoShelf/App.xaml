@@ -49,6 +49,134 @@
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
 
+        <!--
+            縦のスクロールバー（Fluent テーマのものより太く）。
+            見た目と動きは Fluent と同じで、幅だけ広げる：全体 12 → 18、つまみ 4 → 6（カーソルを乗せると 8 → 14。つかみやすく）。
+            つまみの長さは表示している割合で決まるが、ファイルが多くても 40 より短くしない（Fluent では 8 まで短くなる。LongThumbTrack.cs）。
+            Fluent のテンプレートは数値が直に書かれているので、同じ形で作り直す。App.xaml.cs で、Fluent のスタイルを元にして縦のときだけ使う。
+        -->
+        <Style x:Key="WideScrollBarButton" TargetType="RepeatButton">
+            <Setter Property="Foreground" Value="{DynamicResource ScrollBarButtonArrowForeground}"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border x:Name="Border" CornerRadius="6" Background="{DynamicResource ScrollBarButtonBackground}">
+                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                       FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Border" Storyboard.TargetProperty="(Panel.Background).(Brush.Opacity)"
+                                                             From="0" To="1" Duration="0:0:0.16"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Border" Storyboard.TargetProperty="(Panel.Background).(Brush.Opacity)"
+                                                             From="1" To="0" Duration="0:0:0.16"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WideScrollBarPageButton" TargetType="RepeatButton">
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WideScrollBarThumb" TargetType="Thumb">
+            <Setter Property="Background" Value="{DynamicResource ScrollBarThumbFill}"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border CornerRadius="6" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="WideVerticalScrollBar" TargetType="ScrollBar">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition MaxHeight="16"/>
+                    <RowDefinition Height="0.00001*"/>
+                    <RowDefinition MaxHeight="16"/>
+                </Grid.RowDefinitions>
+                <Border x:Name="PART_Border" Grid.RowSpan="3" Width="18" HorizontalAlignment="Center" CornerRadius="9" Opacity="0"
+                        BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
+                <RepeatButton x:Name="PART_ButtonScrollUp" Grid.Row="0" Opacity="0" Style="{StaticResource WideScrollBarButton}"
+                              Command="ScrollBar.LineUpCommand" Tag="&#xEDDB;" AutomationProperties.Name="Scroll Up"/>
+                <l:LongThumbTrack x:Name="PART_Track" Grid.Row="1" Width="6" MinThumbLength="40" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource WideScrollBarPageButton}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource WideScrollBarThumb}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource WideScrollBarPageButton}"/>
+                    </Track.IncreaseRepeatButton>
+                </l:LongThumbTrack>
+                <RepeatButton x:Name="PART_ButtonScrollDown" Grid.Row="2" Opacity="0" Style="{StaticResource WideScrollBarButton}"
+                              Command="ScrollBar.LineDownCommand" Tag="&#xEDDC;" AutomationProperties.Name="Scroll Down"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ScrollBarTrackFillPointerOver}"/>
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="PART_Track" Storyboard.TargetProperty="Width" From="6" To="14" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_Border" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_ButtonScrollUp" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_ButtonScrollDown" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.16"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="PART_Track" Storyboard.TargetProperty="Width" From="14" To="6" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_Border" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_ButtonScrollUp" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.16"/>
+                                <DoubleAnimation Storyboard.TargetName="PART_ButtonScrollDown" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.16"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
         <!-- 枠なしの小さなアイコンボタン（タブの ×、＋ など） -->
         <Style x:Key="SubtleIconButton" TargetType="Button">
             <Setter Property="Width" Value="32"/>

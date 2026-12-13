@@ -2710,6 +2710,7 @@ public partial class MainWindow : Window, IItemToolTipHost
             "Dark" => ThemeMode.Dark,
             _ => ThemeMode.System,
         };
+        App.UseWideVerticalScrollBar();
     }
 
     void UpdateThemeUi()
