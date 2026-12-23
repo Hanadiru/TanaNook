@@ -353,7 +353,7 @@ public sealed class ThumbnailService
             }
             else
             {
-                _generateQueue.WaitForWork(TimeSpan.FromSeconds(1));
+                _generateQueue.WaitForWork(); // 仕事が来るまで眠る（先読みは Wake で起こされる）
             }
         }
     }
@@ -565,9 +565,9 @@ sealed class WorkStack<T>
         lock (_stack) { item = _stack.Pop(); return true; }
     }
 
-    /// <summary>Push されるか、<see cref="Wake"/> されるか、時間切れまで待つ（取り出さない）。</summary>
-    public void WaitForWork(TimeSpan timeout)
-        => WaitHandle.WaitAny([_available.AvailableWaitHandle, _wake], timeout);
+    /// <summary>Push されるか、<see cref="Wake"/> されるまで待つ（取り出さない）。</summary>
+    public void WaitForWork()
+        => WaitHandle.WaitAny([_available.AvailableWaitHandle, _wake]);
 
     readonly Semaphore _wake = new(0, int.MaxValue);
 

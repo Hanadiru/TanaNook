@@ -202,6 +202,15 @@ public partial class MainWindow : Window, IItemToolTipHost
         {
             OpenItem(one[0], Keyboard.FocusedElement as ListBoxItem); // 画像はビューアー、曲は再生
         }
+        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _tab?.Media == MediaKinds.Video
+            && SelectionList is { IsKeyboardFocusWithin: true } selList && !(Keyboard.FocusedElement is TextBox)
+            && !selList.SelectedItems.OfType<FolderNode>().Any()
+            && SelectedVideosInClickOrder() is { Count: > 0 } videos)
+        {
+            // 動画: 選んだ順に再生（1本ならその動画）
+            PlayInOrder(videos);
+            e.Handled = true;
+        }
         else if (e.Key == Key.F5)
         {
             if (_tab != null) _ = RescanAsync(_tab);
@@ -536,6 +545,18 @@ public partial class MainWindow : Window, IItemToolTipHost
 
     bool _ribbonCompact;
 
+    /// <summary>ボタンの文字の幅。レイアウトのたび（スクロール中も）に使うので、文字・書体・DPI が同じなら測り直さない。</summary>
+    double RibbonLabelWidth(TextBlock l, double dip)
+    {
+        var key = (l.Text, l.FontFamily, l.FontStyle, l.FontWeight, l.FontStretch, l.FontSize, dip);
+        if (_ribbonLabelWidths.TryGetValue(l, out var known) && known.Key.Equals(key)) return known.Width;
+        var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(l.FontFamily, l.FontStyle, l.FontWeight, l.FontStretch), l.FontSize, Brushes.Black, dip);
+        _ribbonLabelWidths[l] = (key, ft.WidthIncludingTrailingWhitespace);
+        return ft.WidthIncludingTrailingWhitespace;
+    }
+    readonly Dictionary<TextBlock, ((string, FontFamily, FontStyle, FontWeight, FontStretch, double, double) Key, double Width)> _ribbonLabelWidths = new();
+
     /// <summary>
     /// ウィンドウが狭くて検索欄が MinSearchWidth を切るときは、操作ボタン（フォルダ・サイズ変更・移動）の文字を隠して
     /// アイコンだけにする。文字を出したときの幅で判定するので、出す／隠すを行き来しない。
@@ -550,9 +571,7 @@ public partial class MainWindow : Window, IItemToolTipHost
             foreach (var l in labels)
             {
                 if (((FrameworkElement)l.Parent).IsVisible == false) continue; // ボタンごと出ていない
-                var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(l.FontFamily, l.FontStyle, l.FontWeight, l.FontStretch), l.FontSize, Brushes.Black, dip);
-                hidden += ft.WidthIncludingTrailingWhitespace + l.Margin.Left;
+                hidden += RibbonLabelWidth(l, dip) + l.Margin.Left;
             }
         // 「サムネイル内の文字」をリボンから外しているときは、その分も足して「全部出したときの幅」で考える
         // （隠している間は大きさが測れないので、出ていたときの幅を覚えておく）
@@ -574,9 +593,7 @@ public partial class MainWindow : Window, IItemToolTipHost
         foreach (var l in labels)
         {
             if (((FrameworkElement)l.Parent).IsVisible == false) continue;
-            var ft = new FormattedText(l.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface(l.FontFamily, l.FontStyle, l.FontWeight, l.FontStretch), l.FontSize, Brushes.Black, dip);
-            labelsWidth += ft.WidthIncludingTrailingWhitespace + l.Margin.Left;
+            labelsWidth += RibbonLabelWidth(l, dip) + l.Margin.Left;
         }
         double filters = ((FrameworkElement)FavFilterButton.Parent).DesiredSize.Width + 8;
         double available = CommandBar.ActualWidth - CommandBar.Padding.Left - CommandBar.Padding.Right - 16;
@@ -2416,6 +2433,7 @@ public partial class MainWindow : Window, IItemToolTipHost
 
     void ShelfRowList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        TrackSelectionOrder(sender, e);
         if (sender is not ListBox row || e.AddedItems.Count == 0 && row != _shelfSelection) return;
         if (e.AddedItems.Count > 0 && row != _shelfSelection)
         {
@@ -2597,7 +2615,7 @@ public partial class MainWindow : Window, IItemToolTipHost
     void FolderNodeExplorer_Click(object sender, RoutedEventArgs e)
     {
         // フォルダであることを確かめてから開く（ファイルを渡すとエクスプローラーがそれを実行してしまうため）
-        if (FolderTarget(sender) is { Path.Length: > 0 } node && Directory.Exists(node.Path)) Process.Start("explorer.exe", $"\"{node.Path}\"");
+        if (FolderTarget(sender) is { Path.Length: > 0 } node && Directory.Exists(node.Path)) Explorer.Open(node.Path);
     }
 
     void FolderNodeCopyPath_Click(object sender, RoutedEventArgs e)
@@ -2821,12 +2839,18 @@ public partial class MainWindow : Window, IItemToolTipHost
     void PlayNoCount_Click(object sender, RoutedEventArgs e)
     {
         if (MenuTarget(sender) is not { } item) return;
-        if (item.IsVideo) Play(item, countUp: false); // 右クリックからはカウントしない
+        if (item.IsVideo)
+        {
+            // 右クリックからはカウントしない。選択中の動画を右クリックしたら、選んだ順に続けて再生
+            var ordered = SelectedVideosInClickOrder();
+            PlayInOrder(ordered.Contains(item) ? ordered : [item], countUp: false);
+        }
         else OpenItem(item, null);                     // 画像はビューアー、曲はアプリ内で再生
     }
 
     void Play(VideoItem item, bool countUp)
     {
+        _playRequest++;
         // 参照先（最初に見つかった場所）を優先。消えていれば他の場所を使う
         var path = item.Locations.FirstOrDefault(File.Exists);
         if (path == null)
@@ -3085,7 +3109,8 @@ public partial class MainWindow : Window, IItemToolTipHost
             switch (mi.Tag)
             {
                 case "play":
-                    mi.Visibility = n == 1 ? Visibility.Visible : Visibility.Collapsed;
+                    // 動画は複数選んでいても出す（選んだ順に続けて再生）
+                    mi.Visibility = n == 1 || n > 1 && MediaKinds.Current == MediaKinds.Video && items.All(i => i.IsVideo) ? Visibility.Visible : Visibility.Collapsed;
                     mi.Header = MediaKinds.Current switch
                     {
                         MediaKinds.Image => Loc.T("ビューアーで表示"),
@@ -3163,6 +3188,7 @@ public partial class MainWindow : Window, IItemToolTipHost
 
     void List_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        TrackSelectionOrder(sender, e);
         if (sender == ActiveList) UpdateCount();
     }
 
@@ -3184,7 +3210,7 @@ public partial class MainWindow : Window, IItemToolTipHost
     {
         if (MenuTarget(sender) is not { } item) return;
         var path = item.Locations.FirstOrDefault(File.Exists) ?? item.Path;
-        Process.Start("explorer.exe", $"/select,\"{path}\"");
+        Explorer.Select(path);
     }
 
     void CopyPath_Click(object sender, RoutedEventArgs e)
@@ -3618,11 +3644,50 @@ public partial class MainWindow : Window, IItemToolTipHost
         menu.IsOpen = true;
     }
 
+    /// <summary>
+    /// フォルダの設定画面を出す（保存したら true）。出している間にもう一度「フォルダ」ボタンを押したら、保存せずに閉じる。
+    /// 設定画面が出ている間このウィンドウは操作を受け付けないが、押されたことは WM_SETCURSOR（HTERROR）で届くので、それで見分ける。
+    /// </summary>
+    bool ShowFoldersDialog(FoldersWindow dlg)
+    {
+        const int WM_SETCURSOR = 0x20, HTERROR = -2, WM_LBUTTONDOWN = 0x201;
+        var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        var opened = Environment.TickCount64;
+        bool closing = false;
+
+        IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg != WM_SETCURSOR || (short)(lParam.ToInt64() & 0xFFFF) != HTERROR || ((lParam.ToInt64() >> 16) & 0xFFFF) != WM_LBUTTONDOWN)
+                return IntPtr.Zero;
+            // フォルダを選ぶ画面や確認のメッセージが上に出ているときは閉じない
+            if (closing || !IsWindowEnabled(new System.Windows.Interop.WindowInteropHelper(dlg).Handle)) return IntPtr.Zero;
+            // ダブルクリックで開いたときの2回目では閉じない
+            if (Environment.TickCount64 - opened < GetDoubleClickTime()) return IntPtr.Zero;
+            if (!FoldersButton.IsVisible || !GetCursorPos(out var pt)) return IntPtr.Zero;
+            if (!new Rect(FoldersButton.RenderSize).Contains(FoldersButton.PointFromScreen(new Point(pt.X, pt.Y)))) return IntPtr.Zero;
+            closing = true;
+            handled = true; // 警告音を鳴らさない
+            Dispatcher.BeginInvoke(dlg.Close);
+            return new IntPtr(1);
+        }
+
+        source?.AddHook(Hook);
+        try { return dlg.ShowDialog() == true; }
+        finally { source?.RemoveHook(Hook); }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct CursorPoint { public int X, Y; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+
     void OpenFoldersDialog(LibraryTab tab)
     {
         if (tab.Closed) return;
         var dlg = new FoldersWindow(tab.Settings.Roots, tab.Settings.Excludes, tab.Settings.CustomName ? tab.Name : "", tab.Media) { Owner = this };
-        if (dlg.ShowDialog() != true) return;
+        if (!ShowFoldersDialog(dlg)) return;
         ChangeTabMedia(tab, dlg.Media); // 種類が変わったら一覧を作り直す
 
         tab.Settings.Roots = dlg.Roots;
@@ -3723,5 +3788,5 @@ public partial class MainWindow : Window, IItemToolTipHost
     }
 
     void OpenDataDir_Click(object sender, RoutedEventArgs e)
-        => Process.Start("explorer.exe", $"\"{DataStore.Dir}\"");
+        => Explorer.Open(DataStore.Dir);
 }

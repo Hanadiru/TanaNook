@@ -10,10 +10,18 @@ public partial class MainWindow
 {
     VideoPlayerWindow? _videoPlayer;
 
-    /// <summary>アプリ内のプレーヤーで開く。fromStart なら記録した位置を使わずに最初から。</summary>
-    void OpenInPlayer(VideoItem item, string path, bool fromStart = false)
+    /// <summary>続けて再生する動画（選んだ順）。1本だけ再生しているときは空。</summary>
+    List<VideoItem> _playQueue = [];
+    int _playQueueIndex;
+    int _playRequest; // 再生を始めるたびに増える番号（古い準備を捨てる）
+    /// <summary>続けて再生する動画を、再生回数に数えるか（右クリックからの再生は数えない）。</summary>
+    bool _playQueueCountUp = true;
+
+    /// <summary>アプリ内のプレーヤーで開く。fromStart なら記録した位置を使わずに最初から。keepQueue でなければ続けて再生をやめる。</summary>
+    void OpenInPlayer(VideoItem item, string path, bool fromStart = false, bool keepQueue = false)
     {
         _hover.Stop();
+        if (!keepQueue) _playQueue = [];
         if (_videoPlayer == null)
         {
             var w = new VideoPlayerWindow(() => _settings)
@@ -28,6 +36,7 @@ public partial class MainWindow
             w.Closed += (_, _) =>
             {
                 _videoPlayer = null;
+                _playQueue = [];
                 SaveSettings();
                 if (pausedMusic) _player.ResumeAfterPreview();
                 if (IsLoaded) Activate();
@@ -40,6 +49,9 @@ public partial class MainWindow
             if (_videoPlayer.WindowState == WindowState.Minimized) _videoPlayer.WindowState = WindowState.Normal;
             _videoPlayer.Activate();
         }
+        bool queued = _playQueue.Count > 1;
+        _videoPlayer.Step = queued ? StepQueue : null;
+        _videoPlayer.QueueText = queued ? $"{_playQueueIndex + 1}/{_playQueue.Count}" : null;
         double resume = !fromStart && _settings.VideoResume && item.IsInProgress ? Math.Max(0, item.ResumeSeconds - 2) : 0; // 少し前から
         _videoPlayer.Load(item, path, resume);
     }
@@ -76,6 +88,128 @@ public partial class MainWindow
         SaveLibrary();
         // 「再生途中だけ」で表示中なら、途中でなくなった・途中になったものを出し入れする
         if (wasInProgress != entry.ResumeSeconds > 0 && _tab is { } tab && InProgressFilter(tab)) ApplyFilter();
+    }
+
+    // ---- 選んだ順に続けて再生 ----
+
+    /// <summary>
+    /// 選んだ順に再生する（Enter）。1本ならいつもどおり。アプリ内のプレーヤーなら続けて再生し、
+    /// 既定のアプリで開く設定なら再生リスト（.m3u8）にして渡す。
+    /// </summary>
+    async void PlayInOrder(List<VideoItem> items, bool countUp = true)
+    {
+        int request = ++_playRequest;
+        if (items.Count == 1) { Play(items[0], countUp); return; }
+        // たくさん選んだときや NAS で画面が固まらないよう、ファイルがあるかは裏で確かめる
+        var found = await Task.Run(() => items
+            .Select(i => (Item: i, Path: i.Locations.FirstOrDefault(System.IO.File.Exists)))
+            .Where(f => f.Path != null && MediaKinds.IsKnownMediaFile(f.Path)).ToList());
+        if (request != _playRequest || _closing.IsCancellationRequested) return; // 待っている間に別の再生を始めた・終了した
+        var playable = found.Select(f => f.Item).ToList();
+        if (playable.Count == 0) { Play(items[0], countUp); return; } // 見つからないことを知らせる
+        int skipped = items.Count - playable.Count;
+        if (skipped > 0 && _tab != null)
+            SetStatus(_tab, Loc.F("見つからない {0:N0} 本を飛ばして再生します", skipped));
+        if (playable.Count == 1) { Play(playable[0], countUp); return; }
+
+        if (_settings.InternalVideoPlayer)
+        {
+            _playQueue = playable;
+            _playQueueIndex = -1;
+            _playQueueCountUp = countUp;
+            StepQueue(1);
+            return;
+        }
+        OpenPlaylistExternally(found, countUp);
+    }
+
+    /// <summary>続けて再生している動画の、次（+1）・前（-1）へ。ファイルが見つからないものは飛ばす。移れたら true。</summary>
+    bool StepQueue(int delta)
+    {
+        var queue = _playQueue;
+        for (int i = _playQueueIndex + delta; i >= 0 && i < queue.Count; i += delta)
+        {
+            var item = queue[i];
+            if (item.Locations.FirstOrDefault(System.IO.File.Exists) is not { } path) continue;
+            _playQueueIndex = i;
+            OpenInPlayer(item, path, keepQueue: true);
+            if (_playQueueCountUp) CountUp(item);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>既定のアプリで開く設定のとき：一時フォルダに再生リストを作って、既定のアプリで開く。</summary>
+    void OpenPlaylistExternally(List<(VideoItem Item, string? Path)> items, bool countUp)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TanaNook");
+            System.IO.Directory.CreateDirectory(dir);
+            var file = System.IO.Path.Combine(dir, "playlist.m3u8");
+            var lines = new List<string> { "#EXTM3U" };
+            foreach (var (item, path) in items)
+            {
+                lines.Add("#EXTINF:" + (item.Duration.TotalSeconds > 0 ? ((int)item.Duration.TotalSeconds).ToString() : "-1") + "," + item.Name);
+                lines.Add(path!);
+            }
+            System.IO.File.WriteAllLines(file, lines, new System.Text.UTF8Encoding(false));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, Loc.T("再生できませんでした: ") + ex.Message, "TanaNook", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!countUp) return;
+        foreach (var (item, _) in items) CountUp(item, save: false);
+        SaveLibrary(); // 1本ごとではなく、最後に1回だけ
+    }
+
+    // ---- 選んだ順を覚える ----
+
+    /// <summary>選んだ順（Ctrl+クリックで選んだ順）。どの一覧の選択かも覚える。</summary>
+    readonly List<VideoItem> _selectionOrder = [];
+    readonly HashSet<VideoItem> _selectionOrderSet = []; // _selectionOrder と同じ中身（あるかどうかをすぐ調べる）
+    System.Windows.Controls.ListBox? _selectionOrderList;
+
+    void TrackSelectionOrder(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.ListBox list || e.OriginalSource != sender) return;
+        if (list != _selectionOrderList)
+        {
+            // 別の一覧に移った：今の選択（表示順）から始める
+            _selectionOrderList = list;
+            _selectionOrder.Clear();
+            var set = list.SelectedItems.OfType<VideoItem>().ToHashSet();
+            _selectionOrder.AddRange(list.Items.OfType<VideoItem>().Where(set.Contains));
+            _selectionOrderSet.Clear();
+            _selectionOrderSet.UnionWith(_selectionOrder);
+            return;
+        }
+        // 数千件をまとめて選ぶ・外すこともあるので、1件ずつ一覧を探さない
+        var removed = e.RemovedItems.OfType<VideoItem>().Where(_selectionOrderSet.Remove).ToHashSet();
+        if (removed.Count > 0) _selectionOrder.RemoveAll(removed.Contains);
+        // 範囲選択・囲んで選択は表示順に足す
+        var added = e.AddedItems.OfType<VideoItem>().Where(_selectionOrderSet.Add).ToList();
+        if (added.Count > 1)
+        {
+            var addedSet = added.ToHashSet();
+            added = list.Items.OfType<VideoItem>().Where(addedSet.Contains).ToList();
+        }
+        _selectionOrder.AddRange(added);
+    }
+
+    /// <summary>選択中の動画を、選んだ順に。順番がわからないもの（一覧の作り直しなど）は後ろに表示順で。</summary>
+    List<VideoItem> SelectedVideosInClickOrder()
+    {
+        var shown = SelectedVideos();
+        if (shown.Count <= 1 || SelectionList != _selectionOrderList) return shown;
+        var selected = shown.ToHashSet();
+        var ordered = _selectionOrder.Where(selected.Contains).Distinct().ToList();
+        var known = ordered.ToHashSet();
+        ordered.AddRange(shown.Where(v => !known.Contains(v)));
+        return ordered;
     }
 
     // ---- 右クリック ----

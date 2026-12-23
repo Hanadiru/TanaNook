@@ -1204,7 +1204,7 @@
                             Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
 
                     <!-- 操作（幅が足りないときは文字を隠してアイコンだけにする：UpdateRibbonCompact） -->
-                    <Button Style="{StaticResource ToolbarButton}" Click="Folders_Click" Margin="0,0,4,0" ToolTip="{l:T '一覧化するフォルダを設定'}">
+                    <Button x:Name="FoldersButton" Style="{StaticResource ToolbarButton}" Click="Folders_Click" Margin="0,0,4,0" ToolTip="{l:T '一覧化するフォルダを設定'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource IconText}" Text="&#xE8B7;"/>
                             <TextBlock x:Name="FoldersLabel" Text="{l:T 'フォルダ'}" Margin="8,0,0,0" VerticalAlignment="Center"/>

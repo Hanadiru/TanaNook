@@ -857,5 +857,10 @@
  ".NET（MIT License）の上で動きます。ほかのライブラリは同梱していません。": "Runs on .NET (MIT License). No other libraries are bundled.",
  "ffmpeg は同梱していません。別に入れて使う場合は、ffmpeg のライセンス（LGPL / GPL）に従ってください。": "ffmpeg is not bundled. If you install and use it, follow ffmpeg's own license (LGPL / GPL).",
  "バージョン {0}": "Version {0}",
- "ビルド: {0}": "Build: {0}"
+ "ビルド: {0}": "Build: {0}",
+ "前の動画（Page Up）": "Previous video (Page Up)",
+ "次の動画（Page Down）": "Next video (Page Down)",
+ "これが最後の動画です": "This is the last video",
+ "これが最初の動画です": "This is the first video",
+ "見つからない {0:N0} 本を飛ばして再生します": "Skipping {0:N0} missing video(s)"
 }

@@ -136,6 +136,7 @@ Changes the pixel size of the files themselves (Resize button, right-click, or t
 
 ## Video player and saved positions
 - Double-click (Enter) opens the **built-in player** and **resumes where you left off** (from 2 s earlier). Right-click → **Play from the start** is also available.
+- **Select several videos and press Enter** (or right-click → Play) to play them **one after another in the order you selected them**. Page Down / Page Up or the player's buttons go to the next / previous video. If videos are set to open in your default app, they are passed to it as a playlist (.m3u8).
 - Formats Windows can play (MP4, MKV, WMV, AVI, MOV, ...) use Windows; others (FLV, WebM, OGV, VOB, RM, ...) are **played through ffmpeg**. Without ffmpeg you get an "Open in default app" button.
 - Keys: click to play/pause, double-click / F / Enter for full screen, Space / K play/pause, ← → 10 s back/forward (hold to keep moving; it stops where you let go), ↑ ↓ / wheel volume, M mute, Home start, 0–9 jump to 0–90%, Esc close.
 - **Seek preview**: rest the cursor on the seek bar to see a small picture of that moment and its time, without clicking. While you drag the seek bar (the thumb, or press anywhere on the bar and drag), they follow the thumb, and playback jumps there when you let go. Pictures come silently from Windows for formats it plays (MP4, MKV, ...), and from ffmpeg for the rest, including TS / M2TS / MPG, where Windows tends to land on the wrong frame (one frame at a time, local files only, nothing saved to disk). If neither can, only the time is shown.

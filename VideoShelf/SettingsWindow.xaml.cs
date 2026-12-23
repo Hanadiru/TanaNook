@@ -342,7 +342,7 @@ public partial class SettingsWindow : Window
         try
         {
             Directory.CreateDirectory(dir);
-            Process.Start("explorer.exe", $"\"{dir}\"");
+            Explorer.Open(dir);
         }
         catch (Exception ex)
         {

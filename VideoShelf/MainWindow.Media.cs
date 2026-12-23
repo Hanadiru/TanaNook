@@ -456,11 +456,11 @@ public partial class MainWindow
     static void RevealInExplorer(VideoItem item)
     {
         var path = item.Locations.FirstOrDefault(File.Exists) ?? item.Path;
-        Process.Start("explorer.exe", $"/select,\"{path}\"");
+        Explorer.Select(path);
     }
 
     /// <summary>再生（表示）回数を1つ増やす。</summary>
-    void CountUp(VideoItem item)
+    void CountUp(VideoItem item, bool save = true)
     {
         if (!_library.Items.TryGetValue(item.Key, out var entry))
             _library.Items[item.Key] = entry = new LibraryEntry();
@@ -468,7 +468,7 @@ public partial class MainWindow
         entry.LastPlayedUtc = DateTime.UtcNow;
         entry.Name = item.Name;
         SyncLibrary(item.Key);
-        SaveLibrary();
+        if (save) SaveLibrary(); // まとめて数えるときは、呼んだ側が最後に1回だけ保存する
     }
 
     // ================= ミニプレーヤー =================

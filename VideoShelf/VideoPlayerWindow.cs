@@ -29,6 +29,8 @@ public sealed class VideoPlayerWindow : Window
     readonly TextBlock _fullIcon = Glyph("", 16);
     readonly Slider _volume = new() { Minimum = 0, Maximum = 1, Width = 100, Focusable = false, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
     readonly Border _toast;
+    readonly Button _fromStartButton;
+    readonly Button _prevButton, _nextButton;
     readonly TextBlock _toastText = new() { Foreground = Brushes.White, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     readonly ProgressBar _loading = new() { IsIndeterminate = true, Width = 160, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     readonly StackPanel _errorPanel = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
@@ -62,6 +64,13 @@ public sealed class VideoPlayerWindow : Window
     public Action<VideoItem>? OpenExternal { get; set; }
     /// <summary>ffmpeg の設定を開く（ffmpeg が無くて再生できないとき）。</summary>
     public Action? OpenFfmpegSettings { get; set; }
+    /// <summary>
+    /// 続けて再生するとき：+1 で次、-1 で前の動画へ移る（移れたら true）。最後まで再生したときも +1 で呼ぶ。
+    /// 1本だけ再生するときは null。
+    /// </summary>
+    public Func<int, bool>? Step { get; set; }
+    /// <summary>続けて再生するときの「何本目か」（例: "2/3"）。1本だけなら null。</summary>
+    public string? QueueText { get; set; }
     public VideoItem? Item => _item;
     public bool IsPlaying => _backend?.IsPlaying == true;
     public TimeSpan Position => _backend?.Position ?? TimeSpan.Zero;
@@ -94,6 +103,10 @@ public sealed class VideoPlayerWindow : Window
         left.Children.Add(Button(_playIcon, Loc.T("再生 / 一時停止（Space）"), (_, _) => TogglePlay()));
         left.Children.Add(Button(Glyph("", 16), Loc.T("10 秒戻る（←）"), (_, _) => SeekBy(-10)));
         left.Children.Add(Button(Glyph("", 16), Loc.T("30 秒進む（→ は 10 秒）"), (_, _) => SeekBy(30)));
+        _prevButton = Button(Glyph("\uE892", 15), Loc.T("前の動画（Page Up）"), (_, _) => StepBy(-1));
+        _nextButton = Button(Glyph("\uE893", 15), Loc.T("次の動画（Page Down）"), (_, _) => StepBy(1));
+        left.Children.Add(_prevButton);
+        left.Children.Add(_nextButton);
         left.Children.Add(_time);
         DockPanel.SetDock(left, Dock.Left);
         buttons.Children.Add(left);
@@ -114,7 +127,7 @@ public sealed class VideoPlayerWindow : Window
         };
 
         // ---- 続きから再生のお知らせ ----
-        var fromStart = new Button
+        var fromStart = _fromStartButton = new Button
         {
             Content = Loc.T("最初から再生"), Margin = new Thickness(14, 0, 0, 0), Padding = new Thickness(12, 4, 12, 5), Focusable = false,
         };
@@ -264,7 +277,7 @@ public sealed class VideoPlayerWindow : Window
     /// <summary>動画を開く（開いている動画があれば、その位置を記録してから）。resume 秒から再生する。</summary>
     public async void Load(VideoItem item, string path, double resume)
     {
-        RecordNow(ended: false);
+        if (!_ended) RecordNow(ended: false); // 最後まで再生して次へ移るときは、もう記録してある
         _backend?.Dispose();
         _backend = null;
         ResetSeekPreview();
@@ -273,8 +286,9 @@ public sealed class VideoPlayerWindow : Window
         _path = path;
         _ended = false;
         _triedFfmpeg = false;
-        _title.Text = item.Name;
-        Title = item.Name + " - TanaNook";
+        _title.Text = QueueText != null ? $"{item.Name}  ({QueueText})" : item.Name;
+        Title = item.Name + (QueueText != null ? $" ({QueueText})" : "") + " - TanaNook";
+        _prevButton.Visibility = _nextButton.Visibility = Step != null ? Visibility.Visible : Visibility.Collapsed;
         _errorPanel.Visibility = Visibility.Collapsed;
         _loading.Visibility = Visibility.Visible;
         HideToast();
@@ -299,6 +313,7 @@ public sealed class VideoPlayerWindow : Window
         if (resume > 0)
         {
             _toastText.Text = Loc.F("前回の続き（{0}）から再生しています", VideoItem.FormatTime(start));
+            _fromStartButton.Visibility = Visibility.Visible;
             _toast.Visibility = Visibility.Visible;
             _toastTimer.Stop();
             _toastTimer.Start();
@@ -328,6 +343,11 @@ public sealed class VideoPlayerWindow : Window
             RecordNow(ended: true);
             ShowControls();
             UpdateUi();
+            // 続けて再生しているなら次の動画へ（再生の仕組みの知らせの中で閉じないように、少し後で）
+            if (Step != null) Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                if (backend == _backend && _ended && IsLoaded) Step?.Invoke(1);
+            });
         };
         backend.Failed += reason =>
         {
@@ -363,6 +383,7 @@ public sealed class VideoPlayerWindow : Window
     void ShowToastText(string text)
     {
         _toastText.Text = text;
+        _fromStartButton.Visibility = Visibility.Collapsed;
         _toast.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
@@ -375,6 +396,14 @@ public sealed class VideoPlayerWindow : Window
     }
 
     // ================= 操作 =================
+
+    /// <summary>続けて再生しているとき、次（+1）・前（-1）の動画へ。</summary>
+    void StepBy(int delta)
+    {
+        if (Step == null) return;
+        if (!Step(delta)) ShowToastText(delta > 0 ? Loc.T("これが最後の動画です") : Loc.T("これが最初の動画です"));
+        ShowControls();
+    }
 
     public void TogglePlay()
     {
@@ -445,6 +474,8 @@ public sealed class VideoPlayerWindow : Window
             case Key.M: ToggleMute(); break;
             case Key.F or Key.Enter: ToggleFullscreen(); break;
             case Key.Home: SeekTo(TimeSpan.Zero); break;
+            case Key.PageDown or Key.MediaNextTrack when Step != null: StepBy(1); break;
+            case Key.PageUp or Key.MediaPreviousTrack when Step != null: StepBy(-1); break;
             case Key.Escape: if (_fullscreen) ToggleFullscreen(); else Close(); break;
             case >= Key.D0 and <= Key.D9 when _backend is { Duration.Ticks: > 0 } b:
                 SeekTo(TimeSpan.FromTicks(b.Duration.Ticks / 10 * (key - Key.D0)));
